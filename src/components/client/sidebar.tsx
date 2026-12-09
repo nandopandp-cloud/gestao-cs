@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, FolderOpen, LogOut, ShieldCheck } from "lucide-react";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { selectPortfolio } from "@/app/actions";
 import type { Role } from "@/lib/allowlist";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
@@ -130,6 +130,8 @@ export function Sidebar({
   onToggle,
 }: SidebarProps & { collapsed?: boolean; onToggle?: () => void }) {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const pill = useSlidingPill(navRef, `${pathname}|${collapsed}`);
 
   const badge = (href: string, compact = false): ReactNode => {
     const place = compact ? "absolute top-1 right-2.5 min-w-4 px-1 py-px text-[9px] leading-[14px] ring-2 ring-brand-950" : "ml-auto px-2 py-0.5 text-[10px]";
@@ -205,7 +207,17 @@ export function Sidebar({
           )}
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-2">
+        <nav ref={navRef} className="relative flex-1 space-y-1 px-3 py-2">
+          {/* Indicador da página atual: desliza até o item escolhido. */}
+          <span
+            aria-hidden
+            className={clsx(
+              "pointer-events-none absolute top-0 left-0 rounded-xl bg-white shadow-lg shadow-black/20",
+              pill.animate && "transition-[transform,width,height] duration-[450ms] ease-[cubic-bezier(0.34,1.4,0.64,1)]",
+              !pill.box && "opacity-0",
+            )}
+            style={pill.box ? { transform: `translate(${pill.box.x}px, ${pill.box.y}px)`, width: pill.box.w, height: pill.box.h } : undefined}
+          />
           {navFor(scope.isAdmin).map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
@@ -213,13 +225,21 @@ export function Sidebar({
                 key={href}
                 href={href}
                 aria-label={collapsed ? label : undefined}
+                aria-current={active ? "page" : undefined}
                 className={clsx(
-                  "group relative flex items-center rounded-xl py-2.5 text-sm font-semibold transition",
+                  "group relative flex items-center rounded-xl py-2.5 text-sm font-semibold transition duration-200 active:scale-[0.97]",
                   collapsed ? "justify-center px-0" : "gap-3 px-3",
-                  active ? "bg-white text-brand-900 shadow-lg shadow-black/20" : "text-brand-200 hover:bg-white/8 hover:text-white",
+                  active
+                    ? clsx("text-brand-900", !pill.box && "bg-white shadow-lg shadow-black/20")
+                    : "text-brand-200 hover:bg-white/8 hover:text-white",
                 )}
               >
-                <Icon className={clsx("size-[18px] shrink-0", active ? "text-brand-600" : "text-brand-400 group-hover:text-brand-200")} />
+                <Icon
+                  className={clsx(
+                    "size-[18px] shrink-0 transition duration-300",
+                    active ? "text-brand-600" : "text-brand-400 group-hover:scale-110 group-hover:text-brand-200",
+                  )}
+                />
                 {collapsed ? (
                   <>
                     <Tip>{label}</Tip>
@@ -280,4 +300,33 @@ function Tip({ children }: { children: ReactNode }) {
       {children}
     </span>
   );
+}
+
+/** Mede o item ativo do menu e devolve a caixa onde o indicador deve ficar. */
+function useSlidingPill(ref: React.RefObject<HTMLElement | null>, key: string) {
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [animate, setAnimate] = useState(false);
+
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const measure = () => {
+      const el = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      setBox(el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [ref, key]);
+
+  // Só anima depois do primeiro posicionamento (evita o indicador "voar" ao abrir a página).
+  useEffect(() => {
+    if (box && !animate) {
+      const id = requestAnimationFrame(() => setAnimate(true));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [box, animate]);
+
+  return { box, animate };
 }

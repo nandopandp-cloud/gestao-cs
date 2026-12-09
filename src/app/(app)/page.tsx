@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="stagger space-y-5 sm:space-y-6">
       <PageHeader
         eyebrow={`${today} · ${portfolioLabel(scope.portfolio)}`}
         title={`Olá, ${scope.user.firstName}!`}
@@ -62,7 +62,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KpiCard
           icon={<Users />}
           label="Clientes na carteira"

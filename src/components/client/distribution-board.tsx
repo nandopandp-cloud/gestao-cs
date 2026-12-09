@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { ArrowRightLeft, Check, Flame, GripVertical, Inbox, Wand2 } from "lucide-react";
-import { useMemo, useOptimistic, useState, useTransition, type DragEvent } from "react";
+import { useMemo, useOptimistic, useState, useTransition, ViewTransition, type DragEvent } from "react";
 import { assignClient, autoDistributeUnassigned } from "@/app/actions";
 import {
   type Client,
@@ -95,8 +95,9 @@ export function DistributionBoard({
     const cl = clusterById.get(c.clusterId);
     const dim = clusterFilter != null && c.clusterId !== clusterFilter;
     return (
+      // O nome liga o card à sua nova posição: ao trocar de coluna, ele desliza até lá.
+      <ViewTransition key={c.id} name={`cli-${c.id}`} share="card-move" default="none">
       <li
-        key={c.id}
         draggable
         role="button"
         tabIndex={0}
@@ -136,6 +137,7 @@ export function DistributionBoard({
         <span className="shrink-0 text-xs font-bold text-ink-soft tabular-nums">{fmtHours(hoursOf(c))}</span>
         <ArrowRightLeft className="size-3.5 shrink-0 text-muted/60 lg:hidden" aria-hidden />
       </li>
+      </ViewTransition>
     );
   };
 

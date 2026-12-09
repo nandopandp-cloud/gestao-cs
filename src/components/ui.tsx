@@ -2,6 +2,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Flame } from "lucide-react";
 import { fmtPct, type Settings, type Zone, ZONE_META } from "@/lib/capacity";
+import { AnimatedNumber } from "@/components/client/animated-number";
 
 export const ZONE_STYLES: Record<Zone, { text: string; bg: string; bar: string; ring: string; border: string; dot: string }> = {
   verde: {
@@ -86,7 +87,7 @@ export function UtilBar({
       )}
       <div
         className={clsx(
-          "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
+          "bar-grow absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500",
           tone === "brand" ? "bg-gradient-to-r from-brand-500 to-brand-600" : ZONE_STYLES[zone].bar,
         )}
         style={{ width: pct(utilization) }}
@@ -323,7 +324,7 @@ export function KpiCard({
       <span className="text-brand-600 [&>svg]:size-5 [&>svg]:stroke-[1.6] sm:[&>svg]:size-6">{icon}</span>
       <p className="mt-2 text-xs font-medium text-ink-soft sm:mt-3 sm:text-sm">{label}</p>
       <p className="mt-1 text-2xl font-bold tracking-tight text-ink tabular-nums sm:mt-1.5 sm:text-3xl">
-        {value}
+        {typeof value === "string" || typeof value === "number" ? <AnimatedNumber value={value} /> : value}
         {unit && <span className={clsx("text-base text-ink-soft sm:text-xl", unit.startsWith("/") ? "font-medium" : "ml-1 font-bold sm:ml-1.5")}>{unit}</span>}
       </p>
       {hint && <div className="mt-1 text-xs text-muted sm:mt-1.5 sm:text-sm">{hint}</div>}

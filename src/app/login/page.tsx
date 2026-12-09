@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
+import { GoogleButton } from "@/components/client/google-button";
 import { isAllowedEmail } from "@/lib/allowlist";
 import { Check, ShieldCheck, Target, UsersRound, Zap } from "lucide-react";
 
@@ -37,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <section className="relative flex items-start overflow-hidden bg-gradient-to-br lg:items-center from-[#fbfaff] via-[#f8f6fd] to-[#f3effc] px-6 py-10 sm:px-12 lg:px-[clamp(3rem,9vw,9.5rem)] lg:py-12">
         <div aria-hidden className="pointer-events-none absolute right-[-40vw] bottom-[-56vw] hidden size-[78vw] rounded-full bg-gradient-to-t from-[#f0ebfc] to-[#f6f3fd] lg:block" />
         <div aria-hidden className="pointer-events-none absolute right-[-22vw] bottom-[-38vw] hidden size-[52vw] rounded-full bg-gradient-to-tl from-[#d9cbfa]/80 to-[#ece4fd]/90 lg:block" />
-        <div className="relative mx-auto w-full max-w-[544px] animate-fade-up lg:mx-0">
+        <div className="stagger relative mx-auto w-full max-w-[544px] lg:mx-0">
           <p className="text-[15px] font-semibold text-ink lg:text-lg">
             Bem-vindo de volta! <span aria-hidden>👋</span>
           </p>
@@ -52,13 +53,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
 
           <form action={loginWithGoogle} className="mt-8 lg:mt-10">
-            <button
-              type="submit"
-              className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-[#e6e1f2] bg-white text-[17px] font-semibold text-ink shadow-[0_8px_24px_-10px_rgba(37,22,70,0.25)] transition hover:border-brand-300 hover:shadow-[0_10px_28px_-10px_rgba(116,68,204,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 active:scale-[0.99] lg:h-16 lg:text-lg"
-            >
+            <GoogleButton>
               <GoogleLogo />
               Entrar com Google
-            </button>
+            </GoogleButton>
           </form>
 
           <div className="mt-8 flex items-center gap-4 rounded-2xl bg-brand-100/50 px-6 py-5 text-[14px] leading-relaxed text-ink-soft lg:mt-11 lg:text-[15px]">
@@ -83,7 +81,7 @@ function BrandPanel() {
         <div className="absolute top-[30%] left-[20%] hidden size-[60%] rounded-full bg-[#5a30c0]/25 blur-3xl lg:block" />
       </div>
 
-      <div className="relative">
+      <div className="stagger relative">
         <Image
           src="/logo-jovens-genios.png"
           alt="Jovens Gênios"
@@ -148,8 +146,8 @@ function GrowthIllustration() {
             {bars.map((h, i) => (
               <div
                 key={i}
-                className="flex-1 rounded-t-[10px] rounded-b-[3px] border border-white/30 bg-gradient-to-b from-[#c9b3fb]/80 via-[#9b78ec]/55 to-[#7a52d8]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
-                style={{ height: `${h}%` }}
+                className="flex-1 origin-bottom rounded-t-[10px] rounded-b-[3px] border border-white/30 bg-gradient-to-b from-[#c9b3fb]/80 via-[#9b78ec]/55 to-[#7a52d8]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
+                style={{ height: `${h}%`, animation: `grow-y 0.8s cubic-bezier(0.34,1.4,0.64,1) ${0.45 + i * 0.1}s both` }}
               />
             ))}
           </div>
@@ -171,20 +169,37 @@ function GrowthIllustration() {
                 </feMerge>
               </filter>
             </defs>
-            <path d="M 30 190 C 90 150, 120 120, 170 110 S 245 75, 282 40" fill="none" stroke="url(#lg-curve)" strokeWidth="4" strokeLinecap="round" filter="url(#lg-glow)" />
-            <circle cx="282" cy="40" r="11" fill="#ffffff" opacity="0.25" />
-            <circle cx="282" cy="40" r="6.5" fill="#ffffff" filter="url(#lg-glow)" />
+            <path
+              d="M 30 190 C 90 150, 120 120, 170 110 S 245 75, 282 40"
+              fill="none"
+              stroke="url(#lg-curve)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              filter="url(#lg-glow)"
+              pathLength={1}
+              strokeDasharray="1"
+              style={{ animation: "draw 1.3s cubic-bezier(0.65,0,0.35,1) 0.8s both" }}
+            />
+            <g style={{ transformBox: "fill-box", transformOrigin: "center", animation: "pop 0.5s cubic-bezier(0.34,1.56,0.64,1) 2s both" }}>
+              <circle cx="282" cy="40" r="11" fill="#ffffff" opacity="0.25" className="animate-pulse" />
+              <circle cx="282" cy="40" r="6.5" fill="#ffffff" filter="url(#lg-glow)" />
+            </g>
           </svg>
         </div>
       </div>
 
       {/* selo de pessoas */}
-      <div className="absolute top-[38%] left-[3%] grid size-[92px] place-items-center rounded-[26px] bg-gradient-to-br from-[#9b74f0] to-[#6a3ed2] shadow-[0_6px_0_#4b2a9e,0_22px_40px_-10px_rgba(10,3,35,0.75),inset_0_1px_0_rgba(255,255,255,0.45)] [transform:rotate(-6deg)]">
-        <UsersRound className="size-11 text-white" strokeWidth={1.8} />
+      <div className="absolute top-[38%] left-[3%]" style={{ animation: "pop 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.7s both, float 5s ease-in-out 1.3s infinite" }}>
+        <div className="grid size-[92px] place-items-center rounded-[26px] bg-gradient-to-br from-[#9b74f0] to-[#6a3ed2] shadow-[0_6px_0_#4b2a9e,0_22px_40px_-10px_rgba(10,3,35,0.75),inset_0_1px_0_rgba(255,255,255,0.45)] [transform:rotate(-6deg)]">
+          <UsersRound className="size-11 text-white" strokeWidth={1.8} />
+        </div>
       </div>
 
       {/* selo de confirmação */}
-      <div className="absolute right-[6%] bottom-[8%] grid size-[84px] place-items-center rounded-full bg-gradient-to-br from-[#a17bf5] to-[#6b3fd6] shadow-[0_5px_0_#4b2a9e,0_20px_36px_-8px_rgba(10,3,35,0.75),inset_0_1px_0_rgba(255,255,255,0.5)] ring-1 ring-white/25">
+      <div
+        className="absolute right-[6%] bottom-[8%] grid size-[84px] place-items-center rounded-full bg-gradient-to-br from-[#a17bf5] to-[#6b3fd6] shadow-[0_5px_0_#4b2a9e,0_20px_36px_-8px_rgba(10,3,35,0.75),inset_0_1px_0_rgba(255,255,255,0.5)] ring-1 ring-white/25"
+        style={{ animation: "pop 0.6s cubic-bezier(0.34,1.56,0.64,1) 1.9s both, float 4.2s ease-in-out 2.5s infinite" }}
+      >
         <Check className="size-11 text-white" strokeWidth={3} />
       </div>
     </div>

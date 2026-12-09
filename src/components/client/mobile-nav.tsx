@@ -27,6 +27,9 @@ export function MobileNav({ user, scope, overloaded, unassigned, signOutAction }
   const current = scope.portfolios.find((p) => p.id === scope.portfolioId) ?? null;
   const page = NAV.find((n) => isActive(pathname, n.href));
   const secondaryActive = NAV.some((n) => !n.primary && isActive(pathname, n.href));
+  const primaryNav = NAV.filter((n) => n.primary);
+  const primaryIndex = primaryNav.findIndex((n) => isActive(pathname, n.href));
+  const tabIndex = primaryIndex >= 0 ? primaryIndex : secondaryActive ? primaryNav.length : -1;
 
   // Fecha a folha ao navegar.
   useEffect(() => setSheet(false), [pathname]);
@@ -57,14 +60,20 @@ export function MobileNav({ user, scope, overloaded, unassigned, signOutAction }
         aria-label="Navegação principal"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgb(29_22_54/0.06)] backdrop-blur-md lg:hidden"
       >
-        <ul className="grid grid-cols-5">
-          {NAV.filter((n) => n.primary).map(({ href, label, icon: Icon }) => {
+        <ul className="relative grid grid-cols-5">
+          {/* Indicador que desliza até a aba atual. */}
+          {tabIndex >= 0 && (
+            <li aria-hidden className="pointer-events-none absolute top-2 left-0 flex w-1/5 justify-center transition-transform duration-[450ms] ease-[cubic-bezier(0.34,1.4,0.64,1)]" style={{ transform: `translateX(${tabIndex * 100}%)` }}>
+              <span className="h-7 w-12 rounded-full bg-brand-100" />
+            </li>
+          )}
+          {primaryNav.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             const n = count(href);
             return (
               <li key={href}>
-                <Link href={href} aria-current={active ? "page" : undefined} className="flex flex-col items-center gap-1 pt-2 pb-1.5">
-                  <span className={clsx("relative flex h-7 w-12 items-center justify-center rounded-full transition", active ? "bg-brand-100 text-brand-700" : "text-muted")}>
+                <Link href={href} aria-current={active ? "page" : undefined} className="group flex flex-col items-center gap-1 pt-2 pb-1.5">
+                  <span className={clsx("relative flex h-7 w-12 items-center justify-center rounded-full transition duration-200 group-active:scale-90", active ? "text-brand-700" : "text-muted")}>
                     <Icon className="size-[19px]" strokeWidth={active ? 2.2 : 1.8} />
                     {n > 0 && (
                       <span
@@ -83,8 +92,8 @@ export function MobileNav({ user, scope, overloaded, unassigned, signOutAction }
             );
           })}
           <li>
-            <button type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="flex w-full flex-col items-center gap-1 pt-2 pb-1.5">
-              <span className={clsx("flex h-7 w-12 items-center justify-center rounded-full transition", secondaryActive ? "bg-brand-100 text-brand-700" : "text-muted")}>
+            <button type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="group flex w-full flex-col items-center gap-1 pt-2 pb-1.5">
+              <span className={clsx("flex h-7 w-12 items-center justify-center rounded-full transition duration-200 group-active:scale-90", secondaryActive ? "text-brand-700" : "text-muted")}>
                 <MoreHorizontal className="size-5" />
               </span>
               <span className={clsx("text-[10.5px] leading-none", secondaryActive ? "font-bold text-brand-800" : "font-medium text-muted")}>Mais</span>

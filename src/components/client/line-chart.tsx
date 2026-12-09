@@ -140,6 +140,16 @@ export function LineChart({
       >
         <svg width={width} height={height} className="block overflow-visible">
           <defs>
+            <clipPath id={`${gradId}-reveal`}>
+              <rect
+                key={`${days[0]}-${days[n - 1]}-${series.length}`}
+                x={0}
+                y={-20}
+                width={width}
+                height={height + 40}
+                style={{ transformBox: "fill-box", transformOrigin: "left", animation: "grow-x 1.1s cubic-bezier(0.22,1,0.36,1) both" }}
+              />
+            </clipPath>
             {series.map((s, k) =>
               s.area ? (
                 <linearGradient key={s.id} id={`${gradId}-${k}`} x1="0" x2="0" y1="0" y2="1">
@@ -165,6 +175,7 @@ export function LineChart({
             </text>
           ))}
 
+          <g clipPath={`url(#${gradId}-reveal)`}>
           {series.map((s, k) =>
             s.area ? <path key={`a-${s.id}`} d={areaPath(geom.pts[k], m.top + plotH, s.step)} fill={`url(#${gradId}-${k})`} /> : null,
           )}
@@ -180,6 +191,7 @@ export function LineChart({
               strokeDasharray={s.dashed ? "5 4" : undefined}
             />
           ))}
+          </g>
           {refLines.map((r) => (
             <g key={r.label}>
               <line
