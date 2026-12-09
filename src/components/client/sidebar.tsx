@@ -196,7 +196,7 @@ export function Sidebar({
             </Link>
           </div>
         ) : (
-          <div className="px-4 pt-5 pb-4">
+          <div className="px-4 pt-5 pb-8">
             <Link href="/" className="block">
               <Image src="/logo-jovens-genios.png" alt="Jovens Gênios" width={318} height={178} priority className="-my-6 -ml-3 h-auto w-48" />
             </Link>
