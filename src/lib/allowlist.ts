@@ -6,6 +6,7 @@
 export const ALLOWED_EMAILS: readonly string[] = [
   "rayaneklem@jovensgenios.com",
   "amanda.glasser@jovensgenios.com",
+  "fernando.rodrigues@jovensgenios.com",
 ];
 
 export function isAllowedEmail(email: string | null | undefined): boolean {

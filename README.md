@@ -31,6 +31,7 @@ O único login é pelo Google, e apenas estes e-mails entram (mesmo com uma cont
 
 - rayaneklem@jovensgenios.com
 - amanda.glasser@jovensgenios.com
+- fernando.rodrigues@jovensgenios.com
 
 A lista fica em [src/lib/allowlist.ts](src/lib/allowlist.ts). Para mudar quem acessa, edite o arquivo e faça um novo deploy. A permissão é conferida no login, no proxy, em todas as páginas e em todas as ações que gravam dados.
 
