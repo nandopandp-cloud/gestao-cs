@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { ArrowRight, Building2, Clock, Gauge, History, Inbox, Siren, UserPlus, UsersRound } from "lucide-react";
-import { getRecentActivity, getSnapshot } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { getPortfolioBreakdown, getRecentActivity, getSnapshot, type PortfolioBreakdown } from "@/lib/data";
+import { portfolioLabel } from "@/lib/scope";
 import { fmtHours, fmtNum, fmtPct, type Zone, ZONE_META, zoneRule } from "@/lib/capacity";
 import {
   Avatar,
@@ -21,9 +21,10 @@ import {
 export const metadata = { title: "Painel" };
 
 export default async function DashboardPage() {
-  const user = await requireUser();
-  const [snap, activity] = await Promise.all([getSnapshot(), getRecentActivity()]);
-  const { team, settings, clusters } = snap;
+  const [snap, activity, breakdown] = await Promise.all([getSnapshot(), getRecentActivity(), getPortfolioBreakdown()]);
+  const { team, settings, clusters, scope } = snap;
+  const user = scope.user;
+  const consolidated = scope.isAdmin && scope.portfolioId == null;
   const overloaded = snap.collaborators.filter((c) => c.zone === "vermelha");
   const ranking = [...snap.collaborators].sort((a, b) => b.utilization - a.utilization);
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
@@ -31,7 +32,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow={today}
+        eyebrow={`${today} · ${portfolioLabel(scope.portfolio)}`}
         title={`Olá, ${user.firstName}!`}
         description="Visão consolidada da capacidade do time de Sucesso do Cliente e da cobertura da carteira."
         actions={
@@ -131,6 +132,8 @@ export default async function DashboardPage() {
       </div>
 
       <Coverage snap={snap} />
+
+      {consolidated && <BreakdownTable breakdown={breakdown} settings={settings} />}
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="card p-6">
@@ -275,7 +278,8 @@ export default async function DashboardPage() {
                 <p className="text-sm text-ink">{a.description}</p>
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
                   <History className="size-3" />
-                  {a.actorName ?? a.actorEmail} ·{" "}
+                  {a.actorName ?? a.actorEmail}
+                  {consolidated && a.portfolioName ? ` · ${a.portfolioName}` : ""} ·{" "}
                   {new Date(a.createdAt).toLocaleString("pt-BR", {
                     day: "2-digit",
                     month: "short",
@@ -290,6 +294,69 @@ export default async function DashboardPage() {
         )}
       </section>
     </div>
+  );
+}
+
+function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown; settings: Awaited<ReturnType<typeof getSnapshot>>["settings"] }) {
+  return (
+    <section className="card overflow-hidden">
+      <div className="p-6 pb-2">
+        <SectionTitle title="Comparativo entre carteiras" description="Cobertura e saúde de cada carteira. Use o seletor no menu para entrar em uma delas." />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead>
+            <tr className="border-y border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
+              <th className="px-6 py-3">Carteira</th>
+              <th className="px-4 py-3 text-right">Clientes</th>
+              <th className="px-4 py-3 text-right">Demanda/sem</th>
+              <th className="px-4 py-3 text-right">Colaboradoras</th>
+              <th className="px-4 py-3 text-right">Capacidade/sem</th>
+              <th className="px-4 py-3">Utilização</th>
+              <th className="px-6 py-3 text-right">Time ideal (verde)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {breakdown.map(({ portfolio, team }) => (
+              <tr key={portfolio.id} className="hover:bg-brand-50/40">
+                <td className="px-6 py-3.5">
+                  <p className="font-bold">{portfolio.name}</p>
+                  <p className="text-xs text-muted">{portfolio.managerName ?? "Sem gestora"}</p>
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums">
+                  {team.clientCount}
+                  {team.unassignedCount > 0 && <span className="block text-[11px] text-amber-700">{team.unassignedCount} sem responsável</span>}
+                </td>
+                <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{fmtHours(team.demand)}</td>
+                <td className="px-4 py-3.5 text-right tabular-nums">
+                  {team.headcount}
+                  {team.zoneCounts.vermelha > 0 && <span className="block text-[11px] font-bold text-rose-600">{team.zoneCounts.vermelha} em sobrecarga</span>}
+                </td>
+                <td className="px-4 py-3.5 text-right tabular-nums">{fmtHours(team.capacity)}</td>
+                <td className="px-4 py-3.5">
+                  {team.capacity > 0 ? (
+                    <div className="flex min-w-40 items-center gap-2">
+                      <UtilBar utilization={team.utilization} zone={team.zone} settings={settings} className="flex-1" showMarkers={false} />
+                      <UtilPct utilization={team.utilization} zone={team.zone} className="w-12 text-right text-xs" />
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted">{team.demand > 0 ? "Sem time cadastrado" : "—"}</span>
+                  )}
+                </td>
+                <td className="px-6 py-3.5 text-right">
+                  <span className="font-extrabold tabular-nums">{team.headcountHealthy}</span>
+                  {team.gap > 0 ? (
+                    <span className="ml-2 chip bg-rose-50 text-rose-700">faltam {team.gap}</span>
+                  ) : team.demand > 0 ? (
+                    <span className="ml-2 chip bg-emerald-50 text-emerald-700">coberta</span>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

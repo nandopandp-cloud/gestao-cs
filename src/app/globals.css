@@ -109,6 +109,17 @@ dialog[open] {
   .input {
     @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 transition outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
   }
+  /* Seletores: remove a seta nativa (que varia entre navegadores e ficava desalinhada) e usa um chevron próprio. */
+  select.input {
+    @apply cursor-pointer appearance-none truncate pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a7393' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
+  }
+  select.input:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }

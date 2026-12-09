@@ -16,6 +16,7 @@ import {
 } from "@/lib/capacity";
 import { Avatar, ClusterBadge, EmptyState, UtilBar, UtilPct, ZONE_STYLES, ZoneBadge } from "@/components/ui";
 import { CollaboratorDialog } from "./forms";
+import type { ScopeInfo } from "@/lib/scope";
 
 const EPS = 1e-9;
 
@@ -24,12 +25,15 @@ export function TeamView({
   clusters,
   settings,
   initialZone,
+  scope,
 }: {
   collaborators: CollaboratorStats[];
   clusters: ClusterStats[];
   settings: Settings;
   initialZone: Zone | null;
+  scope: ScopeInfo;
 }) {
+  const portfolioName = (id: number) => (scope.portfolioId == null ? scope.portfolios.find((p) => p.id === id)?.name : undefined);
   const [open, setOpen] = useState(false);
   const [zone, setZone] = useState<Zone | null>(initialZone);
   const router = useRouter();
@@ -81,12 +85,12 @@ export function TeamView({
       ) : (
         <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {list.map((c) => (
-            <CollaboratorCard key={c.id} c={c} clusters={clusters} settings={settings} />
+            <CollaboratorCard key={c.id} c={c} clusters={clusters} settings={settings} portfolioName={portfolioName(c.portfolioId)} />
           ))}
         </div>
       )}
 
-      <CollaboratorDialog open={open} onClose={() => setOpen(false)} settings={settings} />
+      <CollaboratorDialog open={open} onClose={() => setOpen(false)} settings={settings} scope={scope} />
     </>
   );
 }
@@ -116,7 +120,17 @@ function FilterChip({
   );
 }
 
-function CollaboratorCard({ c, clusters, settings }: { c: CollaboratorStats; clusters: ClusterStats[]; settings: Settings }) {
+function CollaboratorCard({
+  c,
+  clusters,
+  settings,
+  portfolioName,
+}: {
+  c: CollaboratorStats;
+  clusters: ClusterStats[];
+  settings: Settings;
+  portfolioName?: string;
+}) {
   const red = c.zone === "vermelha";
   return (
     <Link
@@ -131,6 +145,7 @@ function CollaboratorCard({ c, clusters, settings }: { c: CollaboratorStats; clu
         <div className="min-w-0 flex-1">
           <p className="truncate font-extrabold group-hover:text-brand-700">{c.name}</p>
           <p className="truncate text-xs text-muted">
+            {portfolioName && <span className="font-bold text-brand-600">{portfolioName} · </span>}
             {c.role} · {c.hoursPerDay}h/dia × {c.daysPerWeek} dias
           </p>
         </div>

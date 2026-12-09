@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getSnapshot } from "@/lib/data";
 import { CollaboratorDetail } from "@/components/client/collaborator-detail";
+import { toScopeInfo } from "@/lib/session";
 
 export default async function CollaboratorPage({ params }: PageProps<"/equipe/[id]">) {
   const { id } = await params;
@@ -21,6 +22,7 @@ export default async function CollaboratorPage({ params }: PageProps<"/equipe/[i
         clusters={snap.clusters}
         clients={snap.clients}
         settings={snap.settings}
+        scope={toScopeInfo(snap.scope)}
       />
     </>
   );

@@ -23,6 +23,7 @@ export type Cluster = {
 
 export type Collaborator = {
   id: string;
+  portfolioId: number;
   name: string;
   email: string | null;
   role: string;
@@ -32,6 +33,7 @@ export type Collaborator = {
 
 export type Client = {
   id: string;
+  portfolioId: number;
   name: string;
   clusterId: number;
   collaboratorId: string | null;

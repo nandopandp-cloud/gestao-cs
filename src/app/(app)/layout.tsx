@@ -1,12 +1,14 @@
+import { FolderLock } from "lucide-react";
 import { signOut } from "@/auth";
 import { Sidebar } from "@/components/client/sidebar";
 import { ToastProvider } from "@/components/client/toast";
 import { getSnapshot } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { toScopeInfo } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
-  const { team } = await getSnapshot();
+  const { team, scope } = await getSnapshot();
+  const { user } = scope;
+  const withoutPortfolio = !scope.isAdmin && scope.portfolioId == null;
 
   async function signOutAction() {
     "use server";
@@ -16,13 +18,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <ToastProvider>
       <Sidebar
-        user={{ name: user.name, email: user.email, image: user.image }}
+        user={{ name: user.name, email: user.email, image: user.image, role: user.role }}
+        scope={toScopeInfo(scope)}
         overloaded={team.zoneCounts.vermelha}
         unassigned={team.unassignedCount}
         signOutAction={signOutAction}
       />
       <main className="lg:pl-64">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</div>
+        <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+          {withoutPortfolio ? (
+            <div className="card mx-auto mt-10 flex max-w-lg flex-col items-center px-8 py-14 text-center">
+              <div className="mb-4 rounded-2xl bg-brand-50 p-4 text-brand-500">
+                <FolderLock className="size-7" />
+              </div>
+              <h1 className="text-xl font-extrabold">Nenhuma carteira vinculada</h1>
+              <p className="mt-2 text-sm text-muted">
+                Sua conta ({user.email}) ainda não está vinculada a uma carteira. Peça ao administrador para cadastrar seu e-mail como
+                gestora em Configurações → Carteiras.
+              </p>
+            </div>
+          ) : (
+            children
+          )}
+        </div>
       </main>
     </ToastProvider>
   );

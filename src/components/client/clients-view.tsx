@@ -10,6 +10,7 @@ import { ClientDialog } from "./forms";
 import { FormError, Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
 import { useToast } from "./toast";
+import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 
 const NONE = "__none__";
 
@@ -19,13 +20,18 @@ export function ClientsView({
   collaborators,
   settings,
   initialOwner,
+  scope,
 }: {
   clients: Client[];
   clusters: ClusterStats[];
   collaborators: CollaboratorStats[];
   settings: Settings;
   initialOwner?: string | null;
+  scope: ScopeInfo;
 }) {
+  const consolidated = scope.portfolioId == null;
+  const [portfolioFilter, setPortfolioFilter] = useState<number | "all">("all");
+  const portfolioName = (id: number) => scope.portfolios.find((p) => p.id === id)?.name ?? "—";
   const toast = useToast();
   const [q, setQ] = useState("");
   const [cluster, setCluster] = useState<number | "all">("all");
@@ -46,6 +52,7 @@ export function ClientsView({
     if (owner === NONE && c.collaboratorId) return false;
     if (owner !== "all" && owner !== NONE && c.collaboratorId !== owner) return false;
     if (sub !== "all" && c.subportfolio !== sub) return false;
+    if (portfolioFilter !== "all" && c.portfolioId !== portfolioFilter) return false;
     return true;
   });
   const totalHours = filtered.reduce((s, c) => s + clientHours(c, clusterById), 0);
@@ -58,6 +65,20 @@ export function ClientsView({
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input className="input pl-9" placeholder="Buscar cliente…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        {consolidated && (
+          <select
+            className="input w-auto"
+            value={portfolioFilter}
+            onChange={(e) => setPortfolioFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
+          >
+            <option value="all">Todas as carteiras</option>
+            {scope.portfolios.map((p) => (
+              <option key={p.id} value={p.id}>
+                {portfolioLabel(p)}
+              </option>
+            ))}
+          </select>
+        )}
         <select className="input w-auto" value={cluster} onChange={(e) => setCluster(e.target.value === "all" ? "all" : Number(e.target.value))}>
           <option value="all">Todos os clusters</option>
           {clusters.map((c) => (
@@ -118,6 +139,7 @@ export function ClientsView({
               <thead>
                 <tr className="border-b border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
                   <th className="px-6 py-3">Cliente</th>
+                  {consolidated && <th className="px-4 py-3">Carteira</th>}
                   <th className="px-4 py-3">Cluster</th>
                   <th className="px-4 py-3 text-right">h/semana</th>
                   <th className="px-4 py-3 text-right">h/mês</th>
@@ -137,6 +159,7 @@ export function ClientsView({
                         <p className="font-semibold">{c.name}</p>
                         {c.notes && <p className="max-w-xs truncate text-xs text-muted">{c.notes}</p>}
                       </td>
+                      {consolidated && <td className="px-4 py-3 text-xs font-bold text-brand-700">{portfolioName(c.portfolioId)}</td>}
                       <td className="px-4 py-3">{cl && <ClusterBadge name={cl.name} color={cl.color} />}</td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums">
                         {fmtHours(h)}
@@ -149,7 +172,14 @@ export function ClientsView({
                       <td className="px-4 py-3 text-right text-ink-soft tabular-nums">{fmtHours(h * settings.weeksPerMonth)}</td>
                       <td className="px-4 py-3 text-muted">{c.subportfolio ?? "—"}</td>
                       <td className="px-4 py-3">
-                        <ReassignSelect clientId={c.id} currentId={c.collaboratorId} hours={h} collaborators={collaborators} settings={settings} className="max-w-60" />
+                        <ReassignSelect
+                          clientId={c.id}
+                          currentId={c.collaboratorId}
+                          hours={h}
+                          collaborators={collaborators.filter((o) => o.portfolioId === c.portfolioId)}
+                          settings={settings}
+                          className="max-w-60"
+                        />
                       </td>
                       <td className="px-6 py-3 text-right whitespace-nowrap">
                         <button className="btn btn-ghost btn-sm" onClick={() => setDialog({ client: c })} title="Editar">
@@ -170,7 +200,7 @@ export function ClientsView({
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-sm text-muted">
+                    <td colSpan={consolidated ? 8 : 7} className="px-6 py-10 text-center text-sm text-muted">
                       Nenhum cliente encontrado com esses filtros.
                     </td>
                   </tr>
@@ -178,7 +208,7 @@ export function ClientsView({
               </tbody>
               <tfoot>
                 <tr className="border-t border-line bg-canvas/60 text-sm font-bold">
-                  <td className="px-6 py-3" colSpan={2}>
+                  <td className="px-6 py-3" colSpan={consolidated ? 3 : 2}>
                     {filtered.length} cliente{filtered.length === 1 ? "" : "s"}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{fmtHours(totalHours)}</td>
@@ -199,6 +229,7 @@ export function ClientsView({
         collaborators={collaborators}
         clients={clients}
         settings={settings}
+        scope={scope}
       />
       <Modal
         open={importing}
@@ -207,7 +238,7 @@ export function ClientsView({
         description="Cole uma linha por cliente. Ideal para copiar direto de uma planilha."
         size="lg"
       >
-        <ImportForm clusters={clusters} collaborators={collaborators} onDone={() => setImporting(false)} />
+        <ImportForm clusters={clusters} collaborators={collaborators} scope={scope} onDone={() => setImporting(false)} />
       </Modal>
     </>
   );
@@ -216,13 +247,16 @@ export function ClientsView({
 function ImportForm({
   clusters,
   collaborators,
+  scope,
   onDone,
 }: {
   clusters: ClusterStats[];
   collaborators: CollaboratorStats[];
+  scope: ScopeInfo;
   onDone: () => void;
 }) {
   const [text, setText] = useState("");
+  const [portfolioId, setPortfolioId] = useState<number | null>(scope.portfolioId);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const toast = useToast();
@@ -238,7 +272,7 @@ function ImportForm({
         e.preventDefault();
         start(async () => {
           setError(null);
-          const r = await importClients(text);
+          const r = await importClients(text, portfolioId);
           if (r.ok) {
             toast.result(r);
             setText("");
@@ -248,6 +282,23 @@ function ImportForm({
       }}
       className="space-y-4"
     >
+      {scope.isAdmin && scope.portfolioId == null && (
+        <div>
+          <label className="label" htmlFor="imp-portfolio">
+            Importar para a carteira
+          </label>
+          <select id="imp-portfolio" className="input" value={portfolioId ?? ""} onChange={(e) => setPortfolioId(Number(e.target.value))} required>
+            <option value="" disabled>
+              Selecione a carteira…
+            </option>
+            {scope.portfolios.map((p) => (
+              <option key={p.id} value={p.id}>
+                {portfolioLabel(p)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="rounded-xl bg-brand-50 p-4 text-sm text-ink-soft">
         <p className="font-semibold text-ink">Formato de cada linha</p>
         <code className="mt-1 block text-xs">Nome do cliente ; Cluster ; Responsável (opcional) ; Subcarteira (opcional)</code>

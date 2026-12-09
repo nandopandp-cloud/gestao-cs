@@ -32,9 +32,23 @@ export const clusters = pgTable("clusters", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Carteiras: cada uma pertence a uma gestora (Carteira 1 = Amanda, Carteira 2 = Rayane, Carteira 3 = Rosana). */
+export const portfolios = pgTable("portfolios", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  managerName: text("manager_name"),
+  /** E-mail da gestora responsável. Ela vê e edita apenas esta carteira. */
+  managerEmail: text("manager_email").unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Colaboradoras do time de Sucesso do Cliente. */
 export const collaborators = pgTable("collaborators", {
   id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: integer("portfolio_id")
+    .notNull()
+    .references(() => portfolios.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   email: text("email"),
   role: text("role").notNull().default("Consultora de CS"),
@@ -46,6 +60,9 @@ export const collaborators = pgTable("collaborators", {
 /** Clientes da carteira. Cada cliente pertence a um cluster e (opcionalmente) a uma colaboradora. */
 export const clients = pgTable("clients", {
   id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: integer("portfolio_id")
+    .notNull()
+    .references(() => portfolios.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   clusterId: integer("cluster_id")
     .notNull()
@@ -65,6 +82,7 @@ export const clients = pgTable("clients", {
 /** Histórico de alterações feitas pelas gestoras. */
 export const activityLog = pgTable("activity_log", {
   id: serial("id").primaryKey(),
+  portfolioId: integer("portfolio_id").references(() => portfolios.id, { onDelete: "set null" }),
   actorEmail: text("actor_email").notNull(),
   actorName: text("actor_name"),
   action: text("action").notNull(),

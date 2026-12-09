@@ -39,7 +39,7 @@ export function ReassignSelect({
         });
       }}
       className={clsx(
-        "input py-1.5 pr-8 text-xs font-semibold",
+        "input py-1.5 pl-3 pr-9 text-xs font-semibold",
         !currentId && "border-amber-300 bg-amber-50 text-amber-800",
         pending && "animate-pulse",
         className,

@@ -25,15 +25,22 @@ Plataforma de gestão de pessoas do time de Sucesso do Cliente. Mostra quantas c
   - Zona Vermelha (> 100%): business case para reforço do time. Fica destacada em todas as telas.
 - **Time ideal**: demanda total ÷ (capacidade padrão × 85%), arredondado para cima.
 
-## Acesso
+## Acesso e carteiras
 
-O único login é pelo Google, e apenas estes e-mails entram (mesmo com uma conta Google válida):
+O único login é pelo Google, e apenas os e-mails de [src/lib/allowlist.ts](src/lib/allowlist.ts) entram, cada um com um papel:
 
-- rayaneklem@jovensgenios.com
-- amanda.glasser@jovensgenios.com
-- fernando.rodrigues@jovensgenios.com
+| E-mail | Papel | O que vê |
+| --- | --- | --- |
+| fernando.rodrigues@jovensgenios.com | Administrador | Todas as carteiras, a visão consolidada e as configurações gerais |
+| amanda.glasser@jovensgenios.com | Gestora | Só a Carteira 1 |
+| rayaneklem@jovensgenios.com | Gestora | Só a Carteira 2 |
 
-A lista fica em [src/lib/allowlist.ts](src/lib/allowlist.ts). Para mudar quem acessa, edite o arquivo e faça um novo deploy. A permissão é conferida no login, no proxy, em todas as páginas e em todas as ações que gravam dados.
+A Carteira 3 é da Rosana, que ainda não tem acesso. Quando ela entrar:
+
+1. Inclua o e-mail dela como `"gestor"` em `src/lib/allowlist.ts` e faça o deploy.
+2. Em **Configurações → Carteiras**, logado como admin, preencha o e-mail dela na Carteira 3.
+
+Cada colaboradora e cada cliente pertencem a uma carteira. A gestora vê e edita apenas a própria. Clusters, jornada e faixas de governança valem para todas as carteiras, e só o admin os altera. A permissão é conferida no login, no proxy, em todas as páginas e em cada ação que grava dados.
 
 ## Stack
 
@@ -70,17 +77,10 @@ npm run db:setup   # cria as tabelas e os clusters padrão (pode rodar mais de u
 npm run dev        # http://localhost:3000
 ```
 
-Dados fictícios para demonstração (só entram se o banco estiver vazio):
-
-```bash
-npm run db:seed:demo              # cria 5 colaboradoras e 18 clientes [demo]
-npm run db:seed:demo -- --clear   # remove apenas os dados [demo]
-```
-
 ### Deploy (Vercel)
 
 1. Importe o repositório na Vercel.
-2. Cadastre as quatro variáveis do passo 1 em **Settings → Environment Variables**.
+2. Cadastre as quatro variáveis do passo 1 em **Settings → Environment Variables**. O `vercel.json` já força o framework Next.js e a região São Paulo (`gru1`, a mesma do banco).
 3. Adicione a URL de produção nas credenciais do Google (passo 2.3).
 4. Quando o schema mudar, gere a migração com `npm run db:generate` e aplique com `npm run db:migrate`.
 
@@ -90,12 +90,12 @@ npm run db:seed:demo -- --clear   # remove apenas os dados [demo]
 src/
   auth.ts                 Auth.js + allowlist no login
   proxy.ts                redirecionamento de quem não está autenticado
-  db/schema.ts            tabelas (settings, clusters, collaborators, clients, activity_log)
+  db/schema.ts            tabelas (settings, clusters, portfolios, collaborators, clients, activity_log)
   lib/capacity.ts         regras de capacidade, zonas e distribuição (código puro e testável)
   lib/data.ts             leitura do banco e cálculo dos indicadores
   app/actions.ts          Server Actions (todas validam a sessão e os dados)
   app/(app)/…             páginas autenticadas
   components/             UI (ui.tsx) e componentes interativos (client/)
 drizzle/                  migrações SQL
-scripts/                  seed padrão e seed de demonstração
+scripts/                  seed dos parâmetros e clusters padrão
 ```

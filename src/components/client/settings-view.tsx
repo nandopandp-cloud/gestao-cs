@@ -2,7 +2,8 @@
 
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
-import { deleteCluster, saveCluster, updateSettings } from "@/app/actions";
+import { deleteCluster, saveCluster, savePortfolio, updateSettings } from "@/app/actions";
+import type { Portfolio } from "@/lib/scope";
 import { type ClusterStats, fmtHours, type Settings } from "@/lib/capacity";
 import { FormError } from "./modal";
 import { parseNum } from "./forms";
@@ -164,6 +165,91 @@ function ClusterRow({ cluster, settings, onCancel }: { cluster?: ClusterStats; s
           </button>
         )}
       </div>
+    </form>
+  );
+}
+
+export function PortfoliosEditor({ portfolios, allowedEmails }: { portfolios: Portfolio[]; allowedEmails: readonly string[] }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="space-y-3">
+      <div className="hidden grid-cols-[minmax(110px,0.8fr)_minmax(140px,1fr)_minmax(200px,1.4fr)_48px] gap-3 px-1 text-[11px] font-bold tracking-wide text-muted uppercase md:grid">
+        <span>Carteira</span>
+        <span>Gestora</span>
+        <span>E-mail da gestora (login Google)</span>
+        <span />
+      </div>
+      {portfolios.map((p) => (
+        <PortfolioRow key={`${p.id}-${p.name}-${p.managerName}-${p.managerEmail}`} portfolio={p} allowedEmails={allowedEmails} />
+      ))}
+      {adding ? (
+        <PortfolioRow allowedEmails={allowedEmails} onCancel={() => setAdding(false)} />
+      ) : (
+        <button className="btn btn-secondary w-full border-dashed" onClick={() => setAdding(true)}>
+          <Plus className="size-4" /> Nova carteira
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PortfolioRow({
+  portfolio,
+  allowedEmails,
+  onCancel,
+}: {
+  portfolio?: Portfolio;
+  allowedEmails: readonly string[];
+  onCancel?: () => void;
+}) {
+  const [name, setName] = useState(portfolio?.name ?? "");
+  const [managerName, setManagerName] = useState(portfolio?.managerName ?? "");
+  const [managerEmail, setManagerEmail] = useState(portfolio?.managerEmail ?? "");
+  const [pending, start] = useTransition();
+  const toast = useToast();
+  const dirty =
+    !portfolio || name !== portfolio.name || managerName !== (portfolio.managerName ?? "") || managerEmail !== (portfolio.managerEmail ?? "");
+  const email = managerEmail.trim().toLowerCase();
+  const canLogin = !email || allowedEmails.includes(email);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    start(async () => {
+      if (toast.result(await savePortfolio(portfolio?.id ?? null, { name, managerName, managerEmail })) && onCancel) onCancel();
+    });
+  };
+
+  return (
+    <form onSubmit={save} className="rounded-xl border border-line bg-white p-2.5">
+      <div className="grid items-center gap-3 md:grid-cols-[minmax(110px,0.8fr)_minmax(140px,1fr)_minmax(200px,1.4fr)_48px]">
+        <input className="input font-bold" value={name} onChange={(e) => setName(e.target.value)} placeholder="Carteira 4" required aria-label="Nome da carteira" />
+        <input className="input" value={managerName} onChange={(e) => setManagerName(e.target.value)} placeholder="Nome da gestora" aria-label="Gestora" />
+        <input
+          className="input"
+          type="email"
+          value={managerEmail}
+          onChange={(e) => setManagerEmail(e.target.value)}
+          placeholder="nome@jovensgenios.com"
+          aria-label="E-mail da gestora"
+        />
+        <div className="flex justify-end gap-1">
+          {dirty && (
+            <button type="submit" className="btn btn-primary btn-sm" disabled={pending} title="Salvar">
+              <Check className="size-3.5" />
+            </button>
+          )}
+          {!portfolio && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel} title="Cancelar">
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+      {!canLogin && (
+        <p className="mt-2 px-1 text-xs text-amber-700">
+          Este e-mail ainda não está liberado para login. Peça ao time de tecnologia para incluí-lo na lista de acesso.
+        </p>
+      )}
     </form>
   );
 }

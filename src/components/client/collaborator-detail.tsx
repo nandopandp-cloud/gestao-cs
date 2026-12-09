@@ -22,20 +22,26 @@ import { ClientDialog, CollaboratorDialog } from "./forms";
 import { Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
 import { useToast } from "./toast";
+import type { ScopeInfo } from "@/lib/scope";
 
 export function CollaboratorDetail({
   collaborator: c,
   collaborators,
   clusters,
-  clients,
+  clients: allClients,
   settings,
+  scope,
 }: {
   collaborator: CollaboratorStats;
   collaborators: CollaboratorStats[];
   clusters: ClusterStats[];
   clients: Client[];
   settings: Settings;
+  scope: ScopeInfo;
 }) {
+  // Tudo nesta tela fica restrito à carteira da colaboradora.
+  const clients = allClients.filter((cl) => cl.portfolioId === c.portfolioId);
+  const portfolio = scope.portfolios.find((p) => p.id === c.portfolioId);
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -49,7 +55,7 @@ export function CollaboratorDetail({
     .filter((cl) => cl.collaboratorId === c.id)
     .sort((a, b) => clientHours(b, clusterById) - clientHours(a, clusterById));
   const unassigned = clients.filter((cl) => !cl.collaboratorId);
-  const others = collaborators.filter((o) => o.id !== c.id);
+  const others = collaborators.filter((o) => o.id !== c.id && o.portfolioId === c.portfolioId);
 
   return (
     <div className="space-y-6">
@@ -63,6 +69,7 @@ export function CollaboratorDetail({
                 <ZoneBadge zone={c.zone} size="md" />
               </div>
               <p className="mt-0.5 text-sm text-muted">
+                {portfolio && <span className="font-bold text-brand-600">{portfolio.name} · </span>}
                 {c.role}
                 {c.email ? ` · ${c.email}` : ""} · {c.hoursPerDay}h/dia × {c.daysPerWeek} dias = {fmtHours(c.capacity)}/semana
               </p>
@@ -172,17 +179,19 @@ export function CollaboratorDetail({
         )}
       </section>
 
-      <CollaboratorDialog open={editing} onClose={() => setEditing(false)} collaborator={c} settings={settings} />
+      <CollaboratorDialog open={editing} onClose={() => setEditing(false)} collaborator={c} settings={settings} scope={scope} />
 
       <ClientDialog
         open={!!clientDialog}
         onClose={() => setClientDialog(null)}
         client={clientDialog?.client}
         clusters={clusters}
-        collaborators={collaborators}
+        collaborators={collaborators.filter((o) => o.portfolioId === c.portfolioId)}
         clients={clients}
         settings={settings}
         defaultCollaboratorId={c.id}
+        defaultPortfolioId={c.portfolioId}
+        scope={scope}
       />
 
       <Modal open={picker} onClose={() => setPicker(false)} title="Atribuir clientes sem responsável" description={`Clique para enviar o cliente para ${c.name}.`}>

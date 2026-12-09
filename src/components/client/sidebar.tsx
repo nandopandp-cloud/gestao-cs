@@ -4,8 +4,12 @@ import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Calculator, Columns3, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { Building2, Calculator, Columns3, FolderOpen, LayoutDashboard, LogOut, Settings, ShieldCheck, Users } from "lucide-react";
+import { useTransition, type ReactNode } from "react";
+import { selectPortfolio } from "@/app/actions";
+import type { Role } from "@/lib/allowlist";
+import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
+import { useToast } from "./toast";
 
 const NAV = [
   { href: "/", label: "Painel", icon: LayoutDashboard },
@@ -20,13 +24,65 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function PortfolioSwitcher({ scope, dark = true }: { scope: ScopeInfo; dark?: boolean }) {
+  const [pending, start] = useTransition();
+  const toast = useToast();
+  const current = scope.portfolios.find((p) => p.id === scope.portfolioId) ?? null;
+
+  if (!scope.isAdmin) {
+    return (
+      <div className={clsx("flex items-center gap-2 rounded-xl px-3 py-2.5", dark ? "bg-white/8 text-white" : "bg-white/10 text-white")}>
+        <FolderOpen className="size-4 shrink-0 text-sun" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-extrabold">{current?.name ?? "Sem carteira"}</p>
+          {current?.managerName && <p className="truncate text-[11px] text-brand-300">Gestora: {current.managerName}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <label className="block">
+      <span className="mb-1 flex items-center gap-1.5 px-1 text-[10px] font-bold tracking-[0.16em] text-brand-400 uppercase">
+        <ShieldCheck className="size-3" /> Visão do admin
+      </span>
+      <select
+        aria-label="Carteira em foco"
+        value={scope.portfolioId ?? ""}
+        disabled={pending}
+        onChange={(e) => {
+          const v = e.target.value ? Number(e.target.value) : null;
+          start(async () => {
+            const r = await selectPortfolio(v);
+            if (!r.ok) toast.result(r);
+          });
+        }}
+        className={clsx(
+          "input border-white/10 bg-white/8 py-2 text-sm font-bold text-white focus:border-brand-400 focus:ring-brand-500/30 [&>option]:text-ink",
+          pending && "animate-pulse",
+        )}
+      >
+        <option value="">Todas as carteiras</option>
+        {scope.portfolios.map((p) => (
+          <option key={p.id} value={p.id}>
+            {portfolioLabel(p)}
+          </option>
+        ))}
+      </select>
+      <span className="sr-only">{portfolioLabel(current)}</span>
+    </label>
+  );
+}
+
 export function Sidebar({
   user,
+  scope,
   overloaded,
   unassigned,
   signOutAction,
 }: {
-  user: { name: string; email: string; image: string | null };
+  user: { name: string; email: string; image: string | null; role: Role };
+  scope: ScopeInfo;
   overloaded: number;
   unassigned: number;
   signOutAction: () => Promise<void>;
@@ -60,6 +116,10 @@ export function Sidebar({
           <p className="mt-1 pl-1 text-[11px] font-bold tracking-[0.2em] text-brand-400 uppercase">Gestão de CS</p>
         </div>
 
+        <div className="px-3 pb-3">
+          <PortfolioSwitcher scope={scope} />
+        </div>
+
         <nav className="flex-1 space-y-1 px-3 py-2">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
@@ -91,7 +151,7 @@ export function Sidebar({
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-white">{user.name}</p>
-              <p className="truncate text-[11px] text-brand-300">{user.email}</p>
+              <p className="truncate text-[11px] text-brand-300">{user.role === "admin" ? "Administrador" : "Gestora"} · {user.email}</p>
             </div>
             <form action={signOutAction}>
               <button type="submit" className="rounded-lg p-2 text-brand-300 transition hover:bg-white/10 hover:text-white" title="Sair">
@@ -114,6 +174,9 @@ export function Sidebar({
               <LogOut className="size-4" />
             </button>
           </form>
+        </div>
+        <div className="px-3 pb-2">
+          <PortfolioSwitcher scope={scope} />
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2 scrollbar-thin">
           {NAV.map(({ href, label, icon: Icon }) => (

@@ -1,6 +1,8 @@
 import { getSnapshot } from "@/lib/data";
 import { fmtHours, type Zone } from "@/lib/capacity";
 import { PageHeader } from "@/components/ui";
+import { toScopeInfo } from "@/lib/session";
+import { portfolioLabel } from "@/lib/scope";
 import { TeamView } from "@/components/client/team-view";
 
 export const metadata = { title: "Equipe" };
@@ -16,7 +18,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/equipe">) {
   return (
     <>
       <PageHeader
-        eyebrow="Gestão de pessoas"
+        eyebrow={`Gestão de pessoas · ${portfolioLabel(snap.scope.portfolio)}`}
         title="Equipe"
         description={`${snap.team.headcount} colaboradora${snap.team.headcount === 1 ? "" : "s"} · ${fmtHours(snap.team.capacity)} de capacidade semanal · ${fmtHours(free)} livres dentro da Zona Verde.`}
       />
@@ -25,6 +27,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/equipe">) {
         clusters={snap.clusters}
         settings={snap.settings}
         initialZone={initialZone}
+        scope={toScopeInfo(snap.scope)}
       />
     </>
   );

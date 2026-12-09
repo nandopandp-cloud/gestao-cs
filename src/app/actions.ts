@@ -1,21 +1,24 @@
 "use server";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { clientHours, planDistribution, weeklyCapacity } from "@/lib/capacity";
 import { getSettings } from "@/lib/data";
-import { requireUser, type CurrentUser } from "@/lib/session";
+import { getScope, PORTFOLIO_COOKIE, type Scope } from "@/lib/session";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
+const DENIED = "Você não tem permissão para alterar esta carteira.";
 
-async function log(user: CurrentUser, action: string, description: string) {
-  await db.insert(schema.activityLog).values({
-    actorEmail: user.email,
-    actorName: user.name,
+function logEntry(scope: Scope, portfolioId: number | null, action: string, description: string) {
+  return db.insert(schema.activityLog).values({
+    portfolioId,
+    actorEmail: scope.user.email,
+    actorName: scope.user.name,
     action,
     description,
   });
@@ -30,12 +33,39 @@ function firstIssue(e: z.ZodError): string {
   return e.issues[0]?.message ?? "Dados inválidos.";
 }
 
+function canEdit(scope: Scope, portfolioId: number): boolean {
+  return scope.isAdmin || scope.user.ownPortfolioId === portfolioId;
+}
+
+/** Carteira onde um novo registro deve ser criado. */
+function targetPortfolio(scope: Scope, requested: number | null | undefined): number | string {
+  if (!scope.isAdmin) return scope.user.ownPortfolioId ?? "Sua conta ainda não está vinculada a uma carteira.";
+  const id = requested ?? scope.portfolioId;
+  if (id == null) return "Selecione a carteira.";
+  if (!scope.portfolios.some((p) => p.id === id)) return "Carteira inválida.";
+  return id;
+}
+
 const hours = (label: string, max: number) =>
   z.number({ error: `${label} inválido.` }).min(0, `${label} não pode ser negativo.`).max(max, `${label} acima do permitido.`);
+
+/* ───────────────────────── Carteira em foco (admin) ───────────────────────── */
+
+export async function selectPortfolio(portfolioId: number | null): Promise<ActionResult> {
+  const scope = await getScope();
+  if (!scope.isAdmin) return fail(DENIED);
+  const jar = await cookies();
+  if (portfolioId == null) jar.delete(PORTFOLIO_COOKIE);
+  else if (scope.portfolios.some((p) => p.id === portfolioId)) {
+    jar.set(PORTFOLIO_COOKIE, String(portfolioId), { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
+  } else return fail("Carteira inválida.");
+  return done();
+}
 
 /* ───────────────────────── Colaboradoras ───────────────────────── */
 
 const collaboratorInput = z.object({
+  portfolioId: z.number().int().positive().nullable().optional(),
   name: z.string().trim().min(2, "Informe o nome da colaboradora.").max(120),
   email: z
     .string()
@@ -51,49 +81,55 @@ const collaboratorInput = z.object({
 export type CollaboratorInput = z.input<typeof collaboratorInput>;
 
 export async function createCollaborator(input: CollaboratorInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const parsed = collaboratorInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  await db.insert(schema.collaborators).values(parsed.data);
-  await log(user, "colaboradora.criada", `Adicionou ${parsed.data.name} ao time (${weeklyCapacity(parsed.data)}h/semana).`);
-  return done(`${parsed.data.name} foi adicionada ao time.`);
+  const { portfolioId: requested, ...data } = parsed.data;
+  const portfolioId = targetPortfolio(scope, requested);
+  if (typeof portfolioId === "string") return fail(portfolioId);
+  await db.batch([
+    db.insert(schema.collaborators).values({ ...data, portfolioId }),
+    logEntry(scope, portfolioId, "colaboradora.criada", `Adicionou ${data.name} ao time (${weeklyCapacity(data)}h/semana).`),
+  ]);
+  return done(`${data.name} foi adicionada ao time.`);
 }
 
 export async function updateCollaborator(id: string, input: CollaboratorInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const parsed = collaboratorInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  const updated = await db
-    .update(schema.collaborators)
-    .set(parsed.data)
-    .where(eq(schema.collaborators.id, id))
-    .returning({ id: schema.collaborators.id });
-  if (!updated.length) return fail("Colaboradora não encontrada.");
-  await log(user, "colaboradora.editada", `Atualizou os dados de ${parsed.data.name} (${weeklyCapacity(parsed.data)}h/semana).`);
+  const { portfolioId: _ignored, ...data } = parsed.data;
+  const [current] = await db.select().from(schema.collaborators).where(eq(schema.collaborators.id, id));
+  if (!current) return fail("Colaboradora não encontrada.");
+  if (!canEdit(scope, current.portfolioId)) return fail(DENIED);
+  await db.batch([
+    db.update(schema.collaborators).set(data).where(eq(schema.collaborators.id, id)),
+    logEntry(scope, current.portfolioId, "colaboradora.editada", `Atualizou os dados de ${data.name} (${weeklyCapacity(data)}h/semana).`),
+  ]);
   return done("Dados atualizados.");
 }
 
 export async function deleteCollaborator(id: string): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const [col] = await db.select().from(schema.collaborators).where(eq(schema.collaborators.id, id));
   if (!col) return fail("Colaboradora não encontrada.");
-  const freed = await db
-    .update(schema.clients)
-    .set({ collaboratorId: null, updatedAt: new Date() })
-    .where(eq(schema.clients.collaboratorId, id))
-    .returning({ id: schema.clients.id });
-  await db.delete(schema.collaborators).where(eq(schema.collaborators.id, id));
-  await log(
-    user,
-    "colaboradora.removida",
-    `Removeu ${col.name} do time. ${freed.length} cliente(s) ficaram sem responsável.`,
-  );
+  if (!canEdit(scope, col.portfolioId)) return fail(DENIED);
+  const [freed] = await db.batch([
+    db
+      .update(schema.clients)
+      .set({ collaboratorId: null, updatedAt: new Date() })
+      .where(eq(schema.clients.collaboratorId, id))
+      .returning({ id: schema.clients.id }),
+    db.delete(schema.collaborators).where(eq(schema.collaborators.id, id)),
+  ]);
+  await logEntry(scope, col.portfolioId, "colaboradora.removida", `Removeu ${col.name} do time. ${freed.length} cliente(s) ficaram sem responsável.`);
   return done(`${col.name} foi removida. ${freed.length} cliente(s) aguardam redistribuição.`);
 }
 
 /* ───────────────────────── Clientes ───────────────────────── */
 
 const clientInput = z.object({
+  portfolioId: z.number().int().positive().nullable().optional(),
   name: z.string().trim().min(2, "Informe o nome do cliente.").max(160),
   clusterId: z.number({ error: "Selecione o cluster." }).int().positive("Selecione o cluster."),
   collaboratorId: z.uuid().nullable(),
@@ -113,54 +149,118 @@ const clientInput = z.object({
 });
 export type ClientInput = z.input<typeof clientInput>;
 
-async function collaboratorName(id: string | null): Promise<string> {
-  if (!id) return "sem responsável";
-  const [c] = await db.select({ name: schema.collaborators.name }).from(schema.collaborators).where(eq(schema.collaborators.id, id));
-  return c?.name ?? "colaboradora removida";
+/** Confere que a responsável existe e é da mesma carteira do cliente. Retorna o nome dela. */
+async function checkOwner(collaboratorId: string | null, portfolioId: number): Promise<{ name: string } | string> {
+  if (!collaboratorId) return { name: "sem responsável" };
+  const [c] = await db
+    .select({ name: schema.collaborators.name, portfolioId: schema.collaborators.portfolioId })
+    .from(schema.collaborators)
+    .where(eq(schema.collaborators.id, collaboratorId));
+  if (!c) return "Colaboradora não encontrada.";
+  if (c.portfolioId !== portfolioId) return "A responsável precisa ser da mesma carteira do cliente.";
+  return { name: c.name };
 }
 
 export async function createClient(input: ClientInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const parsed = clientInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  await db.insert(schema.clients).values(parsed.data);
-  const owner = await collaboratorName(parsed.data.collaboratorId);
-  await log(user, "cliente.criado", `Cadastrou o cliente ${parsed.data.name} (${owner}).`);
-  return done(`Cliente ${parsed.data.name} cadastrado.`);
+  const { portfolioId: requested, ...data } = parsed.data;
+  const portfolioId = targetPortfolio(scope, requested);
+  if (typeof portfolioId === "string") return fail(portfolioId);
+  const owner = await checkOwner(data.collaboratorId, portfolioId);
+  if (typeof owner === "string") return fail(owner);
+  await db.batch([
+    db.insert(schema.clients).values({ ...data, portfolioId }),
+    logEntry(scope, portfolioId, "cliente.criado", `Cadastrou o cliente ${data.name} (${owner.name}).`),
+  ]);
+  return done(`Cliente ${data.name} cadastrado.`);
 }
 
 export async function updateClient(id: string, input: ClientInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const parsed = clientInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  const updated = await db
-    .update(schema.clients)
-    .set({ ...parsed.data, updatedAt: new Date() })
-    .where(eq(schema.clients.id, id))
-    .returning({ id: schema.clients.id });
-  if (!updated.length) return fail("Cliente não encontrado.");
-  await log(user, "cliente.editado", `Atualizou o cliente ${parsed.data.name}.`);
-  return done("Cliente atualizado.");
+  const { portfolioId: requested, ...data } = parsed.data;
+  const [current] = await db.select().from(schema.clients).where(eq(schema.clients.id, id));
+  if (!current) return fail("Cliente não encontrado.");
+  if (!canEdit(scope, current.portfolioId)) return fail(DENIED);
+
+  // Só o admin pode mudar o cliente de carteira; nesse caso ele fica sem responsável se ela for de outra carteira.
+  let portfolioId = current.portfolioId;
+  if (scope.isAdmin && requested && requested !== current.portfolioId) {
+    if (!scope.portfolios.some((p) => p.id === requested)) return fail("Carteira inválida.");
+    portfolioId = requested;
+  }
+  let collaboratorId = data.collaboratorId;
+  const owner = await checkOwner(collaboratorId, portfolioId);
+  if (typeof owner === "string") {
+    if (portfolioId === current.portfolioId) return fail(owner);
+    collaboratorId = null;
+  }
+  const moved = portfolioId !== current.portfolioId;
+  const portfolioName = scope.portfolios.find((p) => p.id === portfolioId)?.name;
+  await db.batch([
+    db
+      .update(schema.clients)
+      .set({ ...data, collaboratorId, portfolioId, updatedAt: new Date() })
+      .where(eq(schema.clients.id, id)),
+    logEntry(
+      scope,
+      portfolioId,
+      moved ? "cliente.transferido" : "cliente.editado",
+      moved ? `Transferiu o cliente ${data.name} para a ${portfolioName}.` : `Atualizou o cliente ${data.name}.`,
+    ),
+  ]);
+  return done(moved ? `Cliente transferido para a ${portfolioName}.` : "Cliente atualizado.");
 }
 
 export async function deleteClient(id: string): Promise<ActionResult> {
-  const user = await requireUser();
-  const [removed] = await db.delete(schema.clients).where(eq(schema.clients.id, id)).returning({ name: schema.clients.name });
-  if (!removed) return fail("Cliente não encontrado.");
-  await log(user, "cliente.removido", `Removeu o cliente ${removed.name} da carteira.`);
-  return done(`Cliente ${removed.name} removido.`);
+  const scope = await getScope();
+  const [current] = await db.select().from(schema.clients).where(eq(schema.clients.id, id));
+  if (!current) return fail("Cliente não encontrado.");
+  if (!canEdit(scope, current.portfolioId)) return fail(DENIED);
+  await db.batch([
+    db.delete(schema.clients).where(eq(schema.clients.id, id)),
+    logEntry(scope, current.portfolioId, "cliente.removido", `Removeu o cliente ${current.name} da carteira.`),
+  ]);
+  return done(`Cliente ${current.name} removido.`);
 }
 
 export async function assignClient(clientId: string, collaboratorId: string | null): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
   const ids = z.object({ clientId: z.uuid(), collaboratorId: z.uuid().nullable() }).safeParse({ clientId, collaboratorId });
   if (!ids.success) return fail("Dados inválidos.");
-  const [client] = await db.select().from(schema.clients).where(eq(schema.clients.id, clientId));
+
+  // Uma única ida ao banco para ler o cliente e as duas colaboradoras envolvidas.
+  const [clientRows, collabRows] = await db.batch([
+    db.select().from(schema.clients).where(eq(schema.clients.id, clientId)),
+    db
+      .select({ id: schema.collaborators.id, name: schema.collaborators.name, portfolioId: schema.collaborators.portfolioId })
+      .from(schema.collaborators)
+      .where(
+        or(
+          sql`${schema.collaborators.id} = (select ${schema.clients.collaboratorId} from ${schema.clients} where ${schema.clients.id} = ${clientId})`,
+          collaboratorId ? eq(schema.collaborators.id, collaboratorId) : undefined,
+        ),
+      ),
+  ]);
+  const client = clientRows[0];
   if (!client) return fail("Cliente não encontrado.");
+  if (!canEdit(scope, client.portfolioId)) return fail(DENIED);
   if (client.collaboratorId === collaboratorId) return { ok: true };
-  const [from, to] = await Promise.all([collaboratorName(client.collaboratorId), collaboratorName(collaboratorId)]);
-  await db.update(schema.clients).set({ collaboratorId, updatedAt: new Date() }).where(eq(schema.clients.id, clientId));
-  await log(user, "cliente.realocado", `Realocou ${client.name}: ${from} → ${to}.`);
+  const nameOf = (id: string | null) => (id ? (collabRows.find((c) => c.id === id)?.name ?? "colaboradora removida") : "sem responsável");
+  if (collaboratorId) {
+    const target = collabRows.find((c) => c.id === collaboratorId);
+    if (!target) return fail("Colaboradora não encontrada.");
+    if (target.portfolioId !== client.portfolioId) return fail("A responsável precisa ser da mesma carteira do cliente.");
+  }
+  const from = nameOf(client.collaboratorId);
+  const to = nameOf(collaboratorId);
+  await db.batch([
+    db.update(schema.clients).set({ collaboratorId, updatedAt: new Date() }).where(eq(schema.clients.id, clientId)),
+    logEntry(scope, client.portfolioId, "cliente.realocado", `Realocou ${client.name}: ${from} → ${to}.`),
+  ]);
   return done(`${client.name} agora está com ${to}.`);
 }
 
@@ -169,12 +269,14 @@ export async function assignClient(clientId: string, collaboratorId: string | nu
  *   Nome do cliente; Cluster; Responsável (opcional); Subcarteira (opcional)
  * Aceita ";" , "," ou TAB como separador.
  */
-export async function importClients(text: string): Promise<ActionResult> {
-  const user = await requireUser();
+export async function importClients(text: string, requestedPortfolio?: number | null): Promise<ActionResult> {
+  const scope = await getScope();
   if (typeof text !== "string" || text.length > 200_000) return fail("Conteúdo inválido.");
-  const [clusterRows, collabRows] = await Promise.all([
+  const portfolioId = targetPortfolio(scope, requestedPortfolio);
+  if (typeof portfolioId === "string") return fail(portfolioId);
+  const [clusterRows, collabRows] = await db.batch([
     db.select().from(schema.clusters),
-    db.select().from(schema.collaborators),
+    db.select().from(schema.collaborators).where(eq(schema.collaborators.portfolioId, portfolioId)),
   ]);
   const norm = (s: string) =>
     s
@@ -203,66 +305,72 @@ export async function importClients(text: string): Promise<ActionResult> {
     let collaboratorId: string | null = null;
     if (owner) {
       collaboratorId = collabByKey.get(norm(owner)) ?? null;
-      if (!collaboratorId) return errors.push(`Linha ${n}: responsável "${owner}" não encontrada.`);
+      if (!collaboratorId) return errors.push(`Linha ${n}: responsável "${owner}" não encontrada nesta carteira.`);
     }
-    rows.push({ name: name.slice(0, 160), clusterId, collaboratorId, subportfolio: sub ? sub.slice(0, 80) : null });
+    rows.push({ portfolioId, name: name.slice(0, 160), clusterId, collaboratorId, subportfolio: sub ? sub.slice(0, 80) : null });
   });
 
   if (errors.length) return fail(errors.slice(0, 6).join("\n") + (errors.length > 6 ? `\n…e mais ${errors.length - 6}.` : ""));
   if (!rows.length) return fail("Nenhuma linha para importar.");
   if (rows.length > 2000) return fail("Importe no máximo 2.000 clientes por vez.");
 
-  await db.insert(schema.clients).values(rows);
-  await log(user, "cliente.importado", `Importou ${rows.length} cliente(s) em lote.`);
+  await db.batch([
+    db.insert(schema.clients).values(rows),
+    logEntry(scope, portfolioId, "cliente.importado", `Importou ${rows.length} cliente(s) em lote.`),
+  ]);
   return done(`${rows.length} cliente(s) importado(s).`);
 }
 
-/** Distribui automaticamente os clientes sem responsável, sem tirar ninguém da Zona Verde. */
+/** Distribui automaticamente os clientes sem responsável, sem tirar ninguém da Zona Verde. Cada carteira usa só o próprio time. */
 export async function autoDistributeUnassigned(): Promise<ActionResult> {
-  const user = await requireUser();
-  const [settings, clusterRows, collabRows, clientRows] = await Promise.all([
+  const scope = await getScope();
+  const visible = scope.portfolioId != null ? [scope.portfolioId] : scope.isAdmin ? scope.portfolios.map((p) => p.id) : [];
+  if (!visible.length) return fail(DENIED);
+  const [settings, [clusterRows, collabRows, clientRows]] = await Promise.all([
     getSettings(),
-    db.select().from(schema.clusters),
-    db.select().from(schema.collaborators),
-    db.select().from(schema.clients),
+    db.batch([
+      db.select().from(schema.clusters),
+      db.select().from(schema.collaborators).where(inArray(schema.collaborators.portfolioId, visible)),
+      db.select().from(schema.clients).where(inArray(schema.clients.portfolioId, visible)),
+    ]),
   ]);
   if (!collabRows.length) return fail("Cadastre colaboradoras antes de distribuir.");
   const clusterById = new Map(clusterRows.map((c) => [c.id, c]));
-  const team = collabRows.map((c) => ({
-    id: c.id,
-    capacity: weeklyCapacity(c),
-    allocated: clientRows
-      .filter((cl) => cl.collaboratorId === c.id)
-      .reduce((s, cl) => s + clientHours(cl, clusterById), 0),
-  }));
-  const pending = clientRows
-    .filter((cl) => !cl.collaboratorId)
-    .map((cl) => ({ id: cl.id, hours: clientHours(cl, clusterById) }));
-  if (!pending.length) return fail("Não há clientes sem responsável.");
 
-  const plan = planDistribution(pending, team, settings.greenMax);
-  if (!plan.assignments.length) {
+  const assignments: { clientId: string; collaboratorId: string }[] = [];
+  let leftover = 0;
+  for (const portfolioId of visible) {
+    const team = collabRows
+      .filter((c) => c.portfolioId === portfolioId)
+      .map((c) => ({
+        id: c.id,
+        capacity: weeklyCapacity(c),
+        allocated: clientRows.filter((cl) => cl.collaboratorId === c.id).reduce((s, cl) => s + clientHours(cl, clusterById), 0),
+      }));
+    const pending = clientRows
+      .filter((cl) => cl.portfolioId === portfolioId && !cl.collaboratorId)
+      .map((cl) => ({ id: cl.id, hours: clientHours(cl, clusterById) }));
+    if (!pending.length) continue;
+    const plan = planDistribution(pending, team, settings.greenMax);
+    assignments.push(...plan.assignments);
+    leftover += plan.leftover.length;
+  }
+  if (!assignments.length && !leftover) return fail("Não há clientes sem responsável.");
+  if (!assignments.length) {
     return fail("Nenhuma colaboradora tem folga na Zona Verde para receber esses clientes. Considere reforçar o time.");
   }
 
   const byCollaborator = new Map<string, string[]>();
-  for (const a of plan.assignments) {
-    byCollaborator.set(a.collaboratorId, [...(byCollaborator.get(a.collaboratorId) ?? []), a.clientId]);
-  }
+  for (const a of assignments) byCollaborator.set(a.collaboratorId, [...(byCollaborator.get(a.collaboratorId) ?? []), a.clientId]);
+  const msg = `Distribuiu ${assignments.length} cliente(s) automaticamente.` + (leftover ? ` ${leftover} não couberam na Zona Verde.` : "");
   const updates = [...byCollaborator.entries()].map(([collaboratorId, ids]) =>
     db.update(schema.clients).set({ collaboratorId, updatedAt: sql`now()` }).where(inArray(schema.clients.id, ids)),
   );
-  const [first, ...rest] = updates;
-  await db.batch([first, ...rest]);
-
-  const msg =
-    `Distribuiu ${plan.assignments.length} cliente(s) automaticamente.` +
-    (plan.leftover.length ? ` ${plan.leftover.length} não couberam na Zona Verde.` : "");
-  await log(user, "cliente.distribuido", msg);
+  await db.batch([logEntry(scope, scope.portfolioId, "cliente.distribuido", msg), ...updates]);
   return done(msg);
 }
 
-/* ───────────────────────── Configurações ───────────────────────── */
+/* ───────────────────────── Configurações (somente admin) ───────────────────────── */
 
 const settingsInput = z
   .object({
@@ -275,19 +383,25 @@ const settingsInput = z
   .refine((s) => s.yellowMax > s.greenMax, "O limite da Zona Amarela deve ser maior que o da Zona Verde.");
 export type SettingsInput = z.input<typeof settingsInput>;
 
+const ADMIN_ONLY = "Somente o administrador pode alterar as configurações gerais.";
+
 export async function updateSettings(input: SettingsInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
+  if (!scope.isAdmin) return fail(ADMIN_ONLY);
   const parsed = settingsInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  await db
-    .insert(schema.settings)
-    .values({ id: 1, ...parsed.data, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: schema.settings.id, set: { ...parsed.data, updatedAt: new Date() } });
-  await log(
-    user,
-    "configuracao.editada",
-    `Atualizou parâmetros: ${parsed.data.hoursPerDay}h/dia, ${parsed.data.daysPerWeek} dias/semana, verde ≤ ${parsed.data.greenMax}%, amarela ≤ ${parsed.data.yellowMax}%.`,
-  );
+  await db.batch([
+    db
+      .insert(schema.settings)
+      .values({ id: 1, ...parsed.data, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: schema.settings.id, set: { ...parsed.data, updatedAt: new Date() } }),
+    logEntry(
+      scope,
+      null,
+      "configuracao.editada",
+      `Atualizou parâmetros: ${parsed.data.hoursPerDay}h/dia, ${parsed.data.daysPerWeek} dias/semana, verde ≤ ${parsed.data.greenMax}%, amarela ≤ ${parsed.data.yellowMax}%.`,
+    ),
+  ]);
   return done("Parâmetros salvos.");
 }
 
@@ -299,23 +413,26 @@ const clusterInput = z.object({
 export type ClusterInput = z.input<typeof clusterInput>;
 
 export async function saveCluster(id: number | null, input: ClusterInput): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
+  if (!scope.isAdmin) return fail(ADMIN_ONLY);
   const parsed = clusterInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
   try {
     if (id) {
       const [before] = await db.select().from(schema.clusters).where(eq(schema.clusters.id, id));
       if (!before) return fail("Cluster não encontrado.");
-      await db.update(schema.clusters).set(parsed.data).where(eq(schema.clusters.id, id));
-      await log(
-        user,
-        "cluster.editado",
-        `Cluster ${parsed.data.name}: ${before.weeklyHours}h → ${parsed.data.weeklyHours}h semanais.`,
-      );
+      await db.batch([
+        db.update(schema.clusters).set(parsed.data).where(eq(schema.clusters.id, id)),
+        logEntry(scope, null, "cluster.editado", `Cluster ${parsed.data.name}: ${before.weeklyHours}h → ${parsed.data.weeklyHours}h semanais.`),
+      ]);
     } else {
-      const [{ max }] = await db.select({ max: sql<number>`coalesce(max(${schema.clusters.sortOrder}), 0)` }).from(schema.clusters);
-      await db.insert(schema.clusters).values({ ...parsed.data, sortOrder: Number(max) + 1 });
-      await log(user, "cluster.criado", `Criou o cluster ${parsed.data.name} (${parsed.data.weeklyHours}h semanais).`);
+      await db.batch([
+        db.insert(schema.clusters).values({
+          ...parsed.data,
+          sortOrder: sql`(select coalesce(max(${schema.clusters.sortOrder}), 0) + 1 from ${schema.clusters})`,
+        }),
+        logEntry(scope, null, "cluster.criado", `Criou o cluster ${parsed.data.name} (${parsed.data.weeklyHours}h semanais).`),
+      ]);
     }
   } catch (e) {
     if (String(e).includes("unique")) return fail("Já existe um cluster com esse nome.");
@@ -325,7 +442,8 @@ export async function saveCluster(id: number | null, input: ClusterInput): Promi
 }
 
 export async function deleteCluster(id: number): Promise<ActionResult> {
-  const user = await requireUser();
+  const scope = await getScope();
+  if (!scope.isAdmin) return fail(ADMIN_ONLY);
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(schema.clients)
@@ -333,6 +451,50 @@ export async function deleteCluster(id: number): Promise<ActionResult> {
   if (count > 0) return fail(`Há ${count} cliente(s) neste cluster. Mova-os antes de excluir.`);
   const [removed] = await db.delete(schema.clusters).where(eq(schema.clusters.id, id)).returning({ name: schema.clusters.name });
   if (!removed) return fail("Cluster não encontrado.");
-  await log(user, "cluster.removido", `Excluiu o cluster ${removed.name}.`);
+  await logEntry(scope, null, "cluster.removido", `Excluiu o cluster ${removed.name}.`);
   return done("Cluster excluído.");
+}
+
+const portfolioInput = z.object({
+  name: z.string().trim().min(2, "Informe o nome da carteira.").max(60),
+  managerName: z
+    .string()
+    .trim()
+    .max(120)
+    .transform((v) => v || null),
+  managerEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(160)
+    .refine((v) => v === "" || z.email().safeParse(v).success, "E-mail da gestora inválido.")
+    .transform((v) => v || null),
+});
+export type PortfolioInput = z.input<typeof portfolioInput>;
+
+export async function savePortfolio(id: number | null, input: PortfolioInput): Promise<ActionResult> {
+  const scope = await getScope();
+  if (!scope.isAdmin) return fail(ADMIN_ONLY);
+  const parsed = portfolioInput.safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  try {
+    if (id) {
+      await db.batch([
+        db.update(schema.portfolios).set(parsed.data).where(eq(schema.portfolios.id, id)),
+        logEntry(scope, id, "carteira.editada", `Atualizou a ${parsed.data.name} (gestora: ${parsed.data.managerName ?? "—"}).`),
+      ]);
+    } else {
+      await db.batch([
+        db.insert(schema.portfolios).values({
+          ...parsed.data,
+          sortOrder: sql`(select coalesce(max(${schema.portfolios.sortOrder}), 0) + 1 from ${schema.portfolios})`,
+        }),
+        logEntry(scope, null, "carteira.criada", `Criou a ${parsed.data.name}.`),
+      ]);
+    }
+  } catch (e) {
+    if (String(e).includes("unique")) return fail("Já existe uma carteira com esse nome ou essa gestora já tem outra carteira.");
+    throw e;
+  }
+  return done("Carteira salva.");
 }

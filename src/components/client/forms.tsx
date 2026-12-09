@@ -22,6 +22,7 @@ import {
   zoneFor,
 } from "@/lib/capacity";
 import { ZONE_STYLES, ZoneIcon } from "@/components/ui";
+import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 import { FormError, Modal } from "./modal";
 import { useToast } from "./toast";
 
@@ -46,6 +47,39 @@ function useSubmit(onDone: () => void) {
   return { pending, error, run, setError };
 }
 
+/** Seletor de carteira — só aparece para o admin. */
+function PortfolioField({
+  scope,
+  value,
+  onChange,
+  hint,
+}: {
+  scope?: ScopeInfo;
+  value: number | null;
+  onChange: (id: number) => void;
+  hint?: string;
+}) {
+  if (!scope?.isAdmin) return null;
+  return (
+    <div>
+      <label className="label" htmlFor="f-portfolio">
+        Carteira
+      </label>
+      <select id="f-portfolio" className="input" value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))} required>
+        <option value="" disabled>
+          Selecione a carteira…
+        </option>
+        {scope.portfolios.map((p) => (
+          <option key={p.id} value={p.id}>
+            {portfolioLabel(p)}
+          </option>
+        ))}
+      </select>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
 /* ───────────────────────── Colaboradora ───────────────────────── */
 
 export function CollaboratorDialog({
@@ -53,11 +87,13 @@ export function CollaboratorDialog({
   onClose,
   collaborator,
   settings,
+  scope,
 }: {
   open: boolean;
   onClose: () => void;
   collaborator?: Collaborator | null;
   settings: Settings;
+  scope?: ScopeInfo;
 }) {
   return (
     <Modal
@@ -66,7 +102,7 @@ export function CollaboratorDialog({
       title={collaborator ? "Editar colaboradora" : "Nova colaboradora"}
       description="A capacidade semanal é calculada por horas/dia × dias/semana."
     >
-      <CollaboratorForm key={collaborator?.id ?? "new"} collaborator={collaborator} settings={settings} onDone={onClose} />
+      <CollaboratorForm key={collaborator?.id ?? "new"} collaborator={collaborator} settings={settings} scope={scope} onDone={onClose} />
     </Modal>
   );
 }
@@ -74,12 +110,15 @@ export function CollaboratorDialog({
 function CollaboratorForm({
   collaborator,
   settings,
+  scope,
   onDone,
 }: {
   collaborator?: Collaborator | null;
   settings: Settings;
+  scope?: ScopeInfo;
   onDone: () => void;
 }) {
+  const [portfolioId, setPortfolioId] = useState<number | null>(collaborator?.portfolioId ?? scope?.portfolioId ?? null);
   const [name, setName] = useState(collaborator?.name ?? "");
   const [email, setEmail] = useState(collaborator?.email ?? "");
   const [role, setRole] = useState(collaborator?.role ?? "Consultora de CS");
@@ -91,12 +130,13 @@ function CollaboratorForm({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const input = { name, email, role, hoursPerDay: parseNum(hpd), daysPerWeek: parseNum(dpw) };
+    const input = { portfolioId, name, email, role, hoursPerDay: parseNum(hpd), daysPerWeek: parseNum(dpw) };
     run(() => (collaborator ? updateCollaborator(collaborator.id, input) : createCollaborator(input)));
   };
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {!collaborator && <PortfolioField scope={scope} value={portfolioId} onChange={setPortfolioId} />}
       <div>
         <label className="label" htmlFor="c-name">
           Nome
@@ -165,6 +205,8 @@ export function ClientDialog({
   clients,
   settings,
   defaultCollaboratorId,
+  defaultPortfolioId,
+  scope,
 }: {
   open: boolean;
   onClose: () => void;
@@ -174,6 +216,8 @@ export function ClientDialog({
   clients: Client[];
   settings: Settings;
   defaultCollaboratorId?: string | null;
+  defaultPortfolioId?: number | null;
+  scope?: ScopeInfo;
 }) {
   return (
     <Modal
@@ -191,6 +235,8 @@ export function ClientDialog({
         clients={clients}
         settings={settings}
         defaultCollaboratorId={defaultCollaboratorId}
+        defaultPortfolioId={defaultPortfolioId}
+        scope={scope}
         onDone={onClose}
       />
     </Modal>
@@ -204,6 +250,8 @@ function ClientForm({
   clients,
   settings,
   defaultCollaboratorId,
+  defaultPortfolioId,
+  scope,
   onDone,
 }: {
   client?: Client | null;
@@ -212,8 +260,13 @@ function ClientForm({
   clients: Client[];
   settings: Settings;
   defaultCollaboratorId?: string | null;
+  defaultPortfolioId?: number | null;
+  scope?: ScopeInfo;
   onDone: () => void;
 }) {
+  const [portfolioId, setPortfolioId] = useState<number | null>(
+    client?.portfolioId ?? defaultPortfolioId ?? scope?.portfolioId ?? null,
+  );
   const [name, setName] = useState(client?.name ?? "");
   const [clusterId, setClusterId] = useState<number>(client?.clusterId ?? clusters[0]?.id ?? 0);
   const [collaboratorId, setCollaboratorId] = useState<string>(client?.collaboratorId ?? defaultCollaboratorId ?? "");
@@ -223,12 +276,18 @@ function ClientForm({
   const [notes, setNotes] = useState(client?.notes ?? "");
   const { pending, error, run } = useSubmit(onDone);
 
+  // Responsáveis possíveis: só colaboradoras da mesma carteira do cliente.
+  const portfolioCollaborators = portfolioId == null ? collaborators : collaborators.filter((c) => c.portfolioId === portfolioId);
+  const changePortfolio = (id: number) => {
+    setPortfolioId(id);
+    if (collaboratorId && !collaborators.some((c) => c.id === collaboratorId && c.portfolioId === id)) setCollaboratorId("");
+  };
   const cluster = clusters.find((c) => c.id === clusterId);
   const hours = customHours ? parseNum(override) : (cluster?.weeklyHours ?? 0);
   const subportfolios = [...new Set(clients.map((c) => c.subportfolio).filter(Boolean))] as string[];
 
   // Impacto na colaboradora escolhida
-  const target = collaborators.find((c) => c.id === collaboratorId);
+  const target = portfolioCollaborators.find((c) => c.id === collaboratorId);
   let impact: { before: number; after: number } | null = null;
   if (target && Number.isFinite(hours)) {
     const clusterById = new Map(clusters.map((c) => [c.id, c]));
@@ -245,6 +304,7 @@ function ClientForm({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const input = {
+      portfolioId,
       name,
       clusterId,
       collaboratorId: collaboratorId || null,
@@ -257,6 +317,12 @@ function ClientForm({
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      <PortfolioField
+        scope={scope}
+        value={portfolioId}
+        onChange={changePortfolio}
+        hint={client ? "Ao trocar de carteira, o cliente fica sem responsável se ela for de outra carteira." : undefined}
+      />
       <div>
         <label className="label" htmlFor="cl-name">
           Nome do cliente
@@ -306,7 +372,7 @@ function ClientForm({
         </label>
         <select id="cl-owner" className="input" value={collaboratorId} onChange={(e) => setCollaboratorId(e.target.value)}>
           <option value="">— Sem responsável —</option>
-          {collaborators.map((c) => (
+          {portfolioCollaborators.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} · {fmtPct(c.utilization)} ({fmtHours(c.available)} livres)
             </option>
