@@ -172,8 +172,11 @@
 }
 
 /* Entrada em cascata: cada bloco direto aparece um pouco depois do anterior. */
+/* "backwards" (e não "both"): ao terminar, a animação deixa de valer. Um
+   transform mantido no fim prenderia elementos "fixed" (ex.: o loading)
+   dentro do bloco, em vez da tela toda. */
 .stagger > * {
-  animation: rise 0.5s var(--ease-out-quint) both;
+  animation: rise 0.5s var(--ease-out-quint) backwards;
 }
 .stagger > :nth-child(2) {
   animation-delay: 50ms;
@@ -196,7 +199,7 @@
 /* Quem tem elementos fixos (ex.: barra de progresso) entra só com fade:
    um transform no pai prenderia o "fixed" dentro dele. */
 .stagger > .no-rise {
-  animation: fade-in 0.3s ease-out both;
+  animation: fade-in 0.3s ease-out backwards;
 }
 
 .bar-grow {

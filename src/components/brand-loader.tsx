@@ -53,6 +53,7 @@ export function BrandLoader({
           width={icon}
           height={icon}
           priority
+          unoptimized
           className="relative animate-float rounded-[28%] shadow-lg shadow-brand-900/20 [animation-duration:2.4s]"
           style={{ width: icon, height: icon }}
         />
@@ -68,7 +69,7 @@ export function BrandLoader({
         ))}
       </div>
 
-      <p className={clsx("text-sm font-semibold", tone === "dark" ? "text-white/90" : "text-ink-soft")}>
+      <p className={clsx("font-semibold", size === "lg" ? "text-base" : "text-sm", tone === "dark" ? "text-white/90" : "text-ink-soft")}>
         {label}
         <span className="inline-flex w-4">
           <Dots />
@@ -87,5 +88,22 @@ function Dots() {
         </span>
       ))}
     </>
+  );
+}
+
+/**
+ * Loading da plataforma: cobre a tela com um véu desfocado e centraliza o
+ * loading da marca. É o mesmo em toda espera longa (troca de página,
+ * primeira abertura e login com Google).
+ */
+export function LoadingOverlay({ label, delay = 0.12 }: { label: string; delay?: number }) {
+  return (
+    <div
+      className="fixed inset-0 z-[70] grid place-items-center bg-[#f6f4fb]/75 backdrop-blur-md lg:pl-[var(--sidebar-w,0px)]"
+      style={{ animation: `fade-in 0.3s ease-out ${delay}s both` }}
+    >
+      <div aria-hidden className="pointer-events-none absolute size-[420px] max-w-[90vw] rounded-full bg-brand-200/45 blur-3xl" />
+      <BrandLoader label={label} size="lg" className="relative" />
+    </div>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BrandLoader } from "@/components/brand-loader";
+import { LoadingOverlay } from "@/components/brand-loader";
 import { NAV, isActive } from "./nav-items";
 
 /**
  * Tela de carregamento entre páginas: barra fina no topo, esqueleto com o
- * formato da página e, se a espera passar de meio segundo, o loading da marca.
+ * formato da página ao fundo e o loading da marca no centro, sobre um véu.
  */
 export function RouteLoading() {
   const pathname = usePathname();
@@ -15,7 +15,7 @@ export function RouteLoading() {
 
   return (
     <div className="no-rise relative" aria-busy>
-      <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[3px] overflow-hidden bg-brand-100/60">
+      <div aria-hidden className="fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden bg-brand-100/60">
         <span
           className="block h-full w-full origin-left bg-gradient-to-r from-brand-400 via-brand-600 to-fuchsia-400"
           style={{ animation: "progress-indeterminate 1.2s cubic-bezier(0.65,0,0.35,1) infinite" }}
@@ -48,12 +48,7 @@ export function RouteLoading() {
         </div>
       </div>
 
-      {/* Só aparece se a espera for longa, para não piscar em navegações rápidas. */}
-      <div className="pointer-events-none absolute inset-x-0 top-28 flex justify-center sm:top-40" style={{ animation: "fade-in 0.35s ease-out 0.45s both" }}>
-        <div className="rounded-3xl border border-white/70 bg-white/80 px-10 py-7 shadow-2xl shadow-brand-900/10 backdrop-blur-md">
-          <BrandLoader label={label} />
-        </div>
-      </div>
+      <LoadingOverlay label={label} />
     </div>
   );
 }

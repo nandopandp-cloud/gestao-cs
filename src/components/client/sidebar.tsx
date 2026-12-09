@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, FolderOpen, LogOut, ShieldCheck } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { preload } from "react-dom";
 import { selectPortfolio } from "@/app/actions";
 import type { Role } from "@/lib/allowlist";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
@@ -106,6 +107,9 @@ export function AppFrame({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Deixa o mascote do loading já baixado para a primeira troca de página.
+  preload("/icon-jg.png", { as: "image" });
+
   return (
     <>
       <Sidebar {...sidebar} collapsed={collapsed} onToggle={toggle} />
@@ -115,6 +119,7 @@ export function AppFrame({
           collapsed ? "lg:pl-[76px]" : "lg:pl-64",
           mainClassName,
         )}
+        style={{ "--sidebar-w": collapsed ? "76px" : "16rem" } as React.CSSProperties}
       >{children}</main>
     </>
   );

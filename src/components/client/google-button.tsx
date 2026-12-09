@@ -1,11 +1,13 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
-import { BrandLoader } from "@/components/brand-loader";
+import { preload, useFormStatus } from "react-dom";
+import { LoadingOverlay } from "@/components/brand-loader";
 
 /** Botão "Entrar com Google": enquanto redireciona, cobre a tela com o loading da marca. */
 export function GoogleButton({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
+  // Baixa o mascote antes do clique, para o loading aparecer completo.
+  preload("/icon-jg.png", { as: "image" });
   return (
     <>
       <button
@@ -15,11 +17,7 @@ export function GoogleButton({ children }: { children: React.ReactNode }) {
       >
         {children}
       </button>
-      {pending && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-gradient-to-br from-[#2c1466]/92 via-[#3b1d84]/92 to-[#2a1462]/92 backdrop-blur-sm" style={{ animation: "fade-in 0.3s ease-out both" }}>
-          <BrandLoader label="Conectando com o Google" size="lg" tone="dark" />
-        </div>
-      )}
+      {pending && <LoadingOverlay label="Conectando com o Google" delay={0} />}
     </>
   );
 }
