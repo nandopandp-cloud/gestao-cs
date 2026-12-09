@@ -141,12 +141,12 @@ function CollaboratorCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <Avatar name={c.name} />
+        <Avatar name={c.name} src={c.avatarUrl} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-extrabold group-hover:text-brand-700">{c.name}</p>
           <p className="truncate text-xs text-muted">
             {portfolioName && <span className="font-bold text-brand-600">{portfolioName} · </span>}
-            {c.role} · {c.hoursPerDay}h/dia × {c.daysPerWeek} dias
+            {c.role}
           </p>
         </div>
         <ZoneBadge zone={c.zone} />

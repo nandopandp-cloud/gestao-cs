@@ -46,8 +46,8 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         <Field label="Semanas por mês" value={v.weeksPerMonth} onChange={set("weeksPerMonth")} suffix="sem" />
       </div>
       <p className="text-xs text-muted">
-        Capacidade padrão de uma colaboradora: <b className="text-ink">{Number.isFinite(weekly) ? fmtHours(weekly) : "—"}/semana</b>. Novas
-        colaboradoras herdam esses valores, mas cada uma pode ter jornada própria.
+        Capacidade padrão de uma colaboradora: <b className="text-ink">{Number.isFinite(weekly) ? fmtHours(weekly) : "—"}/semana</b>. Vale para
+        todas as colaboradoras de todas as carteiras.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Zona Verde até" value={v.greenMax} onChange={set("greenMax")} suffix="%" tone="verde" />

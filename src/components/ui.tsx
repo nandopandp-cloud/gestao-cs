@@ -117,7 +117,18 @@ const AVATAR_COLORS = [
   "bg-lime-100 text-lime-800",
 ];
 
-export function Avatar({ name, size = "md", className }: { name: string; size?: "sm" | "md" | "lg"; className?: string }) {
+export function Avatar({
+  name,
+  src,
+  size = "md",
+  className,
+}: {
+  name: string;
+  /** Foto da colaboradora; sem foto, mostra as iniciais. */
+  src?: string | null;
+  size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+}) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -126,14 +137,22 @@ export function Avatar({ name, size = "md", className }: { name: string; size?: 
     .join("");
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const sizing = clsx(
+    size === "sm" && "size-7 text-[11px]",
+    size === "md" && "size-10 text-sm",
+    size === "lg" && "size-14 text-lg",
+    size === "xl" && "size-20 text-2xl",
+  );
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" className={clsx("shrink-0 rounded-full object-cover ring-2 ring-white", sizing, className)} />;
+  }
   return (
     <span
       className={clsx(
         "inline-flex shrink-0 items-center justify-center rounded-full font-bold",
         AVATAR_COLORS[h % AVATAR_COLORS.length],
-        size === "sm" && "size-7 text-[11px]",
-        size === "md" && "size-10 text-sm",
-        size === "lg" && "size-14 text-lg",
+        sizing,
         className,
       )}
       aria-hidden

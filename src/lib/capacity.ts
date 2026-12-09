@@ -29,6 +29,8 @@ export type Collaborator = {
   role: string;
   hoursPerDay: number;
   daysPerWeek: number;
+  /** URL da foto (/api/avatar/…) ou null. */
+  avatarUrl: string | null;
 };
 
 export type Client = {

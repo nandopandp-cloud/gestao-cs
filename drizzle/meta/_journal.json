@@ -22,6 +22,20 @@
       "when": 1796855210534,
       "tag": "0002_gestora-carteira-3",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796855576392,
+      "tag": "0003_avatar-colaboradora",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796855681182,
+      "tag": "0004_jornada-padrao",
+      "breakpoints": true
     }
   ]
 }

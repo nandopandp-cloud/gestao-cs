@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { clientHours, planDistribution, weeklyCapacity } from "@/lib/capacity";
 import { getSettings } from "@/lib/data";
+import { ROLES } from "@/lib/roles";
 import { getScope, PORTFOLIO_COOKIE, type Scope } from "@/lib/session";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -74,9 +75,14 @@ const collaboratorInput = z.object({
     .max(160)
     .refine((v) => v === "" || z.email().safeParse(v).success, "E-mail inválido.")
     .transform((v) => (v === "" ? null : v)),
-  role: z.string().trim().min(2, "Informe o cargo.").max(80),
-  hoursPerDay: hours("Horas por dia", 24).refine((v) => v > 0, "Horas por dia deve ser maior que zero."),
-  daysPerWeek: hours("Dias por semana", 7).refine((v) => v > 0, "Dias por semana deve ser maior que zero."),
+  role: z.enum(ROLES, { error: "Selecione o cargo." }),
+  /** undefined = manter, null = remover, string = nova foto (data URL já redimensionada no navegador). */
+  avatar: z
+    .string()
+    .max(400_000, "A foto ficou grande demais. Tente outra imagem.")
+    .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Formato de imagem inválido.")
+    .nullable()
+    .optional(),
 });
 export type CollaboratorInput = z.input<typeof collaboratorInput>;
 
@@ -84,12 +90,21 @@ export async function createCollaborator(input: CollaboratorInput): Promise<Acti
   const scope = await getScope();
   const parsed = collaboratorInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  const { portfolioId: requested, ...data } = parsed.data;
+  const { portfolioId: requested, avatar, ...data } = parsed.data;
   const portfolioId = targetPortfolio(scope, requested);
   if (typeof portfolioId === "string") return fail(portfolioId);
+  // Jornada é a padrão do time (Configurações), igual para todas as colaboradoras.
+  const { hoursPerDay, daysPerWeek } = await getSettings();
   await db.batch([
-    db.insert(schema.collaborators).values({ ...data, portfolioId }),
-    logEntry(scope, portfolioId, "colaboradora.criada", `Adicionou ${data.name} ao time (${weeklyCapacity(data)}h/semana).`),
+    db.insert(schema.collaborators).values({
+      ...data,
+      hoursPerDay,
+      daysPerWeek,
+      portfolioId,
+      avatar: avatar ?? null,
+      avatarUpdatedAt: avatar ? new Date() : null,
+    }),
+    logEntry(scope, portfolioId, "colaboradora.criada", `Adicionou ${data.name} ao time (${weeklyCapacity({ hoursPerDay, daysPerWeek })}h/semana).`),
   ]);
   return done(`${data.name} foi adicionada ao time.`);
 }
@@ -98,20 +113,27 @@ export async function updateCollaborator(id: string, input: CollaboratorInput): 
   const scope = await getScope();
   const parsed = collaboratorInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
-  const { portfolioId: _ignored, ...data } = parsed.data;
-  const [current] = await db.select().from(schema.collaborators).where(eq(schema.collaborators.id, id));
+  const { portfolioId: _ignored, avatar, ...data } = parsed.data;
+  const [current] = await db
+    .select({ portfolioId: schema.collaborators.portfolioId })
+    .from(schema.collaborators)
+    .where(eq(schema.collaborators.id, id));
   if (!current) return fail("Colaboradora não encontrada.");
   if (!canEdit(scope, current.portfolioId)) return fail(DENIED);
+  const avatarPatch = avatar === undefined ? {} : { avatar, avatarUpdatedAt: avatar ? new Date() : null };
   await db.batch([
-    db.update(schema.collaborators).set(data).where(eq(schema.collaborators.id, id)),
-    logEntry(scope, current.portfolioId, "colaboradora.editada", `Atualizou os dados de ${data.name} (${weeklyCapacity(data)}h/semana).`),
+    db.update(schema.collaborators).set({ ...data, ...avatarPatch }).where(eq(schema.collaborators.id, id)),
+    logEntry(scope, current.portfolioId, "colaboradora.editada", `Atualizou os dados de ${data.name}.`),
   ]);
   return done("Dados atualizados.");
 }
 
 export async function deleteCollaborator(id: string): Promise<ActionResult> {
   const scope = await getScope();
-  const [col] = await db.select().from(schema.collaborators).where(eq(schema.collaborators.id, id));
+  const [col] = await db
+    .select({ name: schema.collaborators.name, portfolioId: schema.collaborators.portfolioId })
+    .from(schema.collaborators)
+    .where(eq(schema.collaborators.id, id));
   if (!col) return fail("Colaboradora não encontrada.");
   if (!canEdit(scope, col.portfolioId)) return fail(DENIED);
   const [freed] = await db.batch([
@@ -265,6 +287,67 @@ export async function assignClient(clientId: string, collaboratorId: string | nu
 }
 
 /**
+ * Edição rápida direto na tabela: troca de cluster ou de horas semanais.
+ * Ao trocar o cluster, as horas voltam a seguir o padrão do novo cluster.
+ * Horas iguais ao padrão do cluster removem a personalização.
+ */
+export async function quickUpdateClient(
+  clientId: string,
+  patch: { clusterId?: number; weeklyHours?: number | null },
+): Promise<ActionResult> {
+  const scope = await getScope();
+  const parsed = z
+    .object({
+      clientId: z.uuid(),
+      clusterId: z.number().int().positive().optional(),
+      weeklyHours: hours("Horas semanais", 168).nullable().optional(),
+    })
+    .safeParse({ clientId, ...patch });
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+
+  const [[client], clusterRows] = await db.batch([
+    db.select().from(schema.clients).where(eq(schema.clients.id, clientId)),
+    db.select().from(schema.clusters),
+  ]);
+  if (!client) return fail("Cliente não encontrado.");
+  if (!canEdit(scope, client.portfolioId)) return fail(DENIED);
+  const clusterById = new Map(clusterRows.map((c) => [c.id, c]));
+  const fmt = (n: number) => `${Math.round(n * 100) / 100}h`.replace(".", ",");
+
+  let set: { clusterId?: number; weeklyHoursOverride: number | null };
+  let description: string;
+  if (parsed.data.clusterId !== undefined) {
+    const next = clusterById.get(parsed.data.clusterId);
+    if (!next) return fail("Cluster inválido.");
+    if (next.id === client.clusterId) return { ok: true };
+    set = { clusterId: next.id, weeklyHoursOverride: null };
+    description = `Alterou o cluster de ${client.name}: ${clusterById.get(client.clusterId)?.name ?? "—"} → ${next.name} (${fmt(next.weeklyHours)}/semana).`;
+  } else if (parsed.data.weeklyHours !== undefined) {
+    const standard = clusterById.get(client.clusterId)?.weeklyHours ?? 0;
+    const value = parsed.data.weeklyHours;
+    const override = value == null || Math.abs(value - standard) < 1e-9 ? null : Math.round(value * 100) / 100;
+    if (override === client.weeklyHoursOverride) return { ok: true };
+    const before = client.weeklyHoursOverride ?? standard;
+    set = { weeklyHoursOverride: override };
+    description =
+      override == null
+        ? `Voltou as horas de ${client.name} ao padrão do cluster (${fmt(standard)}/semana).`
+        : `Alterou as horas de ${client.name}: ${fmt(before)} → ${fmt(override)}/semana.`;
+  } else {
+    return fail("Nada para alterar.");
+  }
+
+  await db.batch([
+    db
+      .update(schema.clients)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(schema.clients.id, clientId)),
+    logEntry(scope, client.portfolioId, "cliente.editado", description),
+  ]);
+  return done(description.replace(/^Alterou/, "Alterado:").replace(/^Voltou/, "Restaurado:"));
+}
+
+/**
  * Importação em lote. Uma linha por cliente:
  *   Nome do cliente; Cluster; Responsável (opcional); Subcarteira (opcional)
  * Aceita ";" , "," ou TAB como separador.
@@ -276,7 +359,10 @@ export async function importClients(text: string, requestedPortfolio?: number | 
   if (typeof portfolioId === "string") return fail(portfolioId);
   const [clusterRows, collabRows] = await db.batch([
     db.select().from(schema.clusters),
-    db.select().from(schema.collaborators).where(eq(schema.collaborators.portfolioId, portfolioId)),
+    db
+      .select({ id: schema.collaborators.id, name: schema.collaborators.name, email: schema.collaborators.email })
+      .from(schema.collaborators)
+      .where(eq(schema.collaborators.portfolioId, portfolioId)),
   ]);
   const norm = (s: string) =>
     s
@@ -330,7 +416,15 @@ export async function autoDistributeUnassigned(): Promise<ActionResult> {
     getSettings(),
     db.batch([
       db.select().from(schema.clusters),
-      db.select().from(schema.collaborators).where(inArray(schema.collaborators.portfolioId, visible)),
+      db
+        .select({
+          id: schema.collaborators.id,
+          portfolioId: schema.collaborators.portfolioId,
+          hoursPerDay: schema.collaborators.hoursPerDay,
+          daysPerWeek: schema.collaborators.daysPerWeek,
+        })
+        .from(schema.collaborators)
+        .where(inArray(schema.collaborators.portfolioId, visible)),
       db.select().from(schema.clients).where(inArray(schema.clients.portfolioId, visible)),
     ]),
   ]);
@@ -395,6 +489,8 @@ export async function updateSettings(input: SettingsInput): Promise<ActionResult
       .insert(schema.settings)
       .values({ id: 1, ...parsed.data, updatedAt: new Date() })
       .onConflictDoUpdate({ target: schema.settings.id, set: { ...parsed.data, updatedAt: new Date() } }),
+    // A jornada padrão vale para todas as colaboradoras.
+    db.update(schema.collaborators).set({ hoursPerDay: parsed.data.hoursPerDay, daysPerWeek: parsed.data.daysPerWeek }),
     logEntry(
       scope,
       null,

@@ -5,10 +5,11 @@ import { Building2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { deleteClient, importClients } from "@/app/actions";
 import { type Client, clientHours, type ClusterStats, type CollaboratorStats, fmtHours, type Settings } from "@/lib/capacity";
-import { ClusterBadge, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { ClientDialog } from "./forms";
 import { FormError, Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
+import { ClusterInlineSelect, HoursInlineInput } from "./client-inline";
 import { useToast } from "./toast";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 
@@ -160,16 +161,15 @@ export function ClientsView({
                         {c.notes && <p className="max-w-xs truncate text-xs text-muted">{c.notes}</p>}
                       </td>
                       {consolidated && <td className="px-4 py-3 text-xs font-bold text-brand-700">{portfolioName(c.portfolioId)}</td>}
-                      <td className="px-4 py-3">{cl && <ClusterBadge name={cl.name} color={cl.color} />}</td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                        {fmtHours(h)}
-                        {c.weeklyHoursOverride != null && (
-                          <span className="ml-1 text-[10px] text-brand-500" title="Horas personalizadas para este cliente">
-                            ●
-                          </span>
-                        )}
+                      <td className="px-4 py-2">
+                        <ClusterInlineSelect client={c} clusters={clusters} />
                       </td>
-                      <td className="px-4 py-3 text-right text-ink-soft tabular-nums">{fmtHours(h * settings.weeksPerMonth)}</td>
+                      <td className="px-2 py-2">
+                        <HoursInlineInput client={c} weeklyHours={h} standardHours={cl?.weeklyHours ?? 0} weeksPerMonth={settings.weeksPerMonth} unit="semana" />
+                      </td>
+                      <td className="px-2 py-2">
+                        <HoursInlineInput client={c} weeklyHours={h} standardHours={cl?.weeklyHours ?? 0} weeksPerMonth={settings.weeksPerMonth} unit="mes" />
+                      </td>
                       <td className="px-4 py-3 text-muted">{c.subportfolio ?? "—"}</td>
                       <td className="px-4 py-3">
                         <ReassignSelect

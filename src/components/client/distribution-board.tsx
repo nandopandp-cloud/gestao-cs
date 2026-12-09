@@ -217,7 +217,7 @@ export function DistributionBoard({
               >
                 <header className="mb-3 rounded-xl bg-white p-3 shadow-sm">
                   <div className="flex items-center gap-2">
-                    <Avatar name={col.name} size="sm" />
+                    <Avatar name={col.name} src={col.avatarUrl} size="sm" />
                     <Link href={`/equipe/${col.id}`} className="min-w-0 flex-1 truncate text-sm font-extrabold hover:text-brand-700">
                       {col.name}
                     </Link>

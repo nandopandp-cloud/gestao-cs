@@ -21,6 +21,7 @@ import { Avatar, ClusterBadge, EmptyState, UtilBar, UtilPct, ZONE_STYLES, ZoneBa
 import { ClientDialog, CollaboratorDialog } from "./forms";
 import { Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
+import { ClusterInlineSelect, HoursInlineInput } from "./client-inline";
 import { useToast } from "./toast";
 import type { ScopeInfo } from "@/lib/scope";
 
@@ -62,7 +63,7 @@ export function CollaboratorDetail({
       <section className={clsx("card p-6", c.zone === "vermelha" && "border-2 border-rose-300")}>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
           <div className="flex flex-1 items-center gap-4">
-            <Avatar name={c.name} size="lg" />
+            <Avatar name={c.name} src={c.avatarUrl} size="lg" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold">{c.name}</h1>
@@ -71,7 +72,7 @@ export function CollaboratorDetail({
               <p className="mt-0.5 text-sm text-muted">
                 {portfolio && <span className="font-bold text-brand-600">{portfolio.name} · </span>}
                 {c.role}
-                {c.email ? ` · ${c.email}` : ""} · {c.hoursPerDay}h/dia × {c.daysPerWeek} dias = {fmtHours(c.capacity)}/semana
+                {c.email ? ` · ${c.email}` : ""} · {fmtHours(c.capacity)}/semana
               </p>
             </div>
           </div>
@@ -134,7 +135,8 @@ export function CollaboratorDetail({
                 <tr className="border-y border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
                   <th className="px-6 py-3">Cliente</th>
                   <th className="px-4 py-3">Cluster</th>
-                  <th className="px-4 py-3 text-right">h/sem</th>
+                  <th className="px-4 py-3 text-right">h/semana</th>
+                  <th className="px-4 py-3 text-right">h/mês</th>
                   <th className="px-4 py-3">Subcarteira</th>
                   <th className="px-4 py-3">Realocar para</th>
                   <th className="px-6 py-3" />
@@ -147,10 +149,14 @@ export function CollaboratorDetail({
                   return (
                     <tr key={cl.id} className="hover:bg-brand-50/30">
                       <td className="px-6 py-3 font-semibold">{cl.name}</td>
-                      <td className="px-4 py-3">{cluster && <ClusterBadge name={cluster.name} color={cluster.color} />}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">
-                        {fmtHours(h)}
-                        {cl.weeklyHoursOverride != null && <span className="ml-1 text-[10px] text-brand-500" title="Horas personalizadas">●</span>}
+                      <td className="px-4 py-2">
+                        <ClusterInlineSelect client={cl} clusters={clusters} />
+                      </td>
+                      <td className="px-2 py-2">
+                        <HoursInlineInput client={cl} weeklyHours={h} standardHours={cluster?.weeklyHours ?? 0} weeksPerMonth={settings.weeksPerMonth} unit="semana" />
+                      </td>
+                      <td className="px-2 py-2">
+                        <HoursInlineInput client={cl} weeklyHours={h} standardHours={cluster?.weeklyHours ?? 0} weeksPerMonth={settings.weeksPerMonth} unit="mes" />
                       </td>
                       <td className="px-4 py-3 text-muted">{cl.subportfolio ?? "—"}</td>
                       <td className="px-4 py-3">

@@ -24,6 +24,8 @@ import {
 import { ZONE_STYLES, ZoneIcon } from "@/components/ui";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 import { FormError, Modal } from "./modal";
+import { AvatarPicker } from "./avatar-picker";
+import { ROLE_GROUPS, ROLES, type RoleName } from "@/lib/roles";
 import { useToast } from "./toast";
 
 export function parseNum(v: string): number {
@@ -100,7 +102,7 @@ export function CollaboratorDialog({
       open={open}
       onClose={onClose}
       title={collaborator ? "Editar colaboradora" : "Nova colaboradora"}
-      description="A capacidade semanal é calculada por horas/dia × dias/semana."
+      description="A jornada segue o padrão do time, definido em Configurações."
     >
       <CollaboratorForm key={collaborator?.id ?? "new"} collaborator={collaborator} settings={settings} scope={scope} onDone={onClose} />
     </Modal>
@@ -121,22 +123,28 @@ function CollaboratorForm({
   const [portfolioId, setPortfolioId] = useState<number | null>(collaborator?.portfolioId ?? scope?.portfolioId ?? null);
   const [name, setName] = useState(collaborator?.name ?? "");
   const [email, setEmail] = useState(collaborator?.email ?? "");
-  const [role, setRole] = useState(collaborator?.role ?? "Consultora de CS");
-  const [hpd, setHpd] = useState(String(collaborator?.hoursPerDay ?? settings.hoursPerDay));
-  const [dpw, setDpw] = useState(String(collaborator?.daysPerWeek ?? settings.daysPerWeek));
+  const legacyRole = collaborator && !ROLES.includes(collaborator.role as RoleName) ? collaborator.role : null;
+  const [role, setRole] = useState<string>(legacyRole ? "" : (collaborator?.role ?? "Consultora Jr"));
+  /** undefined = manter a foto atual; null = remover; string = nova foto. */
+  const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
   const { pending, error, run } = useSubmit(onDone);
-
-  const weekly = parseNum(hpd) * parseNum(dpw);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const input = { portfolioId, name, email, role, hoursPerDay: parseNum(hpd), daysPerWeek: parseNum(dpw) };
+    const input = {
+      portfolioId,
+      name,
+      email,
+      role: role as RoleName,
+      ...(avatar !== undefined ? { avatar } : {}),
+    };
     run(() => (collaborator ? updateCollaborator(collaborator.id, input) : createCollaborator(input)));
   };
 
   return (
     <form onSubmit={submit} className="space-y-4">
       {!collaborator && <PortfolioField scope={scope} value={portfolioId} onChange={setPortfolioId} />}
+      <AvatarPicker name={name} value={avatar === undefined ? (collaborator?.avatarUrl ?? null) : avatar} onChange={setAvatar} />
       <div>
         <label className="label" htmlFor="c-name">
           Nome
@@ -154,32 +162,28 @@ function CollaboratorForm({
           <label className="label" htmlFor="c-role">
             Cargo
           </label>
-          <input id="c-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} list="roles" required />
-          <datalist id="roles">
-            <option value="Consultora de CS" />
-            <option value="Analista de CS" />
-            <option value="Analista de apoio" />
-            <option value="Coordenadora de CS" />
-          </datalist>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="label" htmlFor="c-hpd">
-            Horas por dia
-          </label>
-          <input id="c-hpd" inputMode="decimal" className="input" value={hpd} onChange={(e) => setHpd(e.target.value)} required />
-        </div>
-        <div>
-          <label className="label" htmlFor="c-dpw">
-            Dias por semana
-          </label>
-          <input id="c-dpw" inputMode="decimal" className="input" value={dpw} onChange={(e) => setDpw(e.target.value)} required />
+          <select id="c-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} required>
+            <option value="" disabled>
+              Selecione o cargo…
+            </option>
+            {ROLE_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.roles.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          {legacyRole && !role && <p className="mt-1 text-xs text-amber-700">Cargo anterior: “{legacyRole}”. Escolha um dos novos cargos.</p>}
         </div>
       </div>
       <div className="flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-sm">
-        <span className="text-ink-soft">Capacidade semanal</span>
-        <span className="text-lg font-extrabold text-brand-700">{Number.isFinite(weekly) ? fmtHours(weekly) : "—"}</span>
+        <span className="text-ink-soft">
+          Capacidade semanal <span className="text-xs text-muted">(padrão do time)</span>
+        </span>
+        <span className="text-lg font-extrabold text-brand-700">{fmtHours(settings.hoursPerDay * settings.daysPerWeek)}</span>
       </div>
       <FormError error={error} />
       <div className="flex justify-end gap-2 pt-2">

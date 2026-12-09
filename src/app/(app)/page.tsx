@@ -162,7 +162,7 @@ export default async function DashboardPage() {
               {ranking.map((c) => (
                 <li key={c.id}>
                   <Link href={`/equipe/${c.id}`} className="group flex items-center gap-3">
-                    <Avatar name={c.name} size="sm" />
+                    <Avatar name={c.name} src={c.avatarUrl} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-bold group-hover:text-brand-700">{c.name}</span>

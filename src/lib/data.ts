@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import {
   buildSnapshot,
@@ -31,8 +31,23 @@ const loadAll = cache(async () => {
   const [settings, clusterRows, collaboratorRows, clientRows] = await Promise.all([
     getSettings(),
     db.select().from(schema.clusters).orderBy(asc(schema.clusters.sortOrder), asc(schema.clusters.weeklyHours)),
-    db.select().from(schema.collaborators).orderBy(asc(schema.collaborators.name)),
-    db.select().from(schema.clients).orderBy(asc(schema.clients.name)),
+    // Não carrega a imagem do avatar aqui: só se ela existe e quando mudou.
+    db
+      .select({
+        id: schema.collaborators.id,
+        portfolioId: schema.collaborators.portfolioId,
+        name: schema.collaborators.name,
+        email: schema.collaborators.email,
+        role: schema.collaborators.role,
+        hoursPerDay: schema.collaborators.hoursPerDay,
+        daysPerWeek: schema.collaborators.daysPerWeek,
+        hasAvatar: sql<boolean>`${schema.collaborators.avatar} is not null`,
+        avatarUpdatedAt: schema.collaborators.avatarUpdatedAt,
+      })
+      .from(schema.collaborators)
+      .orderBy(asc(schema.collaborators.name), asc(schema.collaborators.createdAt)),
+    // Desempate estável: clientes com o mesmo nome não trocam de lugar após uma edição.
+    db.select().from(schema.clients).orderBy(asc(schema.clients.name), asc(schema.clients.createdAt), asc(schema.clients.id)),
   ]);
   const clusters: Cluster[] = clusterRows.map((c) => ({
     id: c.id,
@@ -49,6 +64,7 @@ const loadAll = cache(async () => {
     role: c.role,
     hoursPerDay: c.hoursPerDay,
     daysPerWeek: c.daysPerWeek,
+    avatarUrl: c.hasAvatar ? `/api/avatar/${c.id}?v=${c.avatarUpdatedAt?.getTime() ?? 0}` : null,
   }));
   const clients: Client[] = clientRows.map((c) => ({
     id: c.id,

@@ -54,6 +54,9 @@ export const collaborators = pgTable("collaborators", {
   role: text("role").notNull().default("Consultora de CS"),
   hoursPerDay: doublePrecision("hours_per_day").notNull().default(8),
   daysPerWeek: doublePrecision("days_per_week").notNull().default(5),
+  /** Foto (data URL, já redimensionada no navegador para 256×256). Servida por /api/avatar/[id]. */
+  avatar: text("avatar"),
+  avatarUpdatedAt: timestamp("avatar_updated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
