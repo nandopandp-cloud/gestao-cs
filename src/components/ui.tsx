@@ -35,7 +35,7 @@ export function ZoneIcon({ zone, className }: { zone: Zone; className?: string }
   return <Icon className={clsx("size-3.5", className)} aria-hidden />;
 }
 
-export function ZoneBadge({ zone, size = "sm" }: { zone: Zone; size?: "sm" | "md" }) {
+export function ZoneBadge({ zone, size = "sm", quiet }: { zone: Zone; size?: "sm" | "md"; /** sem animação de pulso */ quiet?: boolean }) {
   const s = ZONE_STYLES[zone];
   return (
     <span
@@ -45,7 +45,7 @@ export function ZoneBadge({ zone, size = "sm" }: { zone: Zone; size?: "sm" | "md
         s.text,
         s.ring,
         size === "md" && "px-3 py-1 text-sm",
-        zone === "vermelha" && "animate-pulse-ring",
+        zone === "vermelha" && !quiet && "animate-pulse-ring",
       )}
     >
       <ZoneIcon zone={zone} />
@@ -62,6 +62,7 @@ export function UtilBar({
   className,
   showMarkers = true,
   preview,
+  tone = "zone",
 }: {
   utilization: number;
   zone: Zone;
@@ -70,6 +71,8 @@ export function UtilBar({
   showMarkers?: boolean;
   /** Utilização projetada (ex.: ao arrastar um cliente). */
   preview?: { utilization: number; zone: Zone } | null;
+  /** "brand": barra na cor da marca (a zona fica no percentual ao lado). */
+  tone?: "zone" | "brand";
 }) {
   const scaleMax = Math.max(120, settings.yellowMax + 15);
   const pct = (v: number) => `${Math.min(100, (Math.max(0, Number.isFinite(v) ? v : scaleMax) / scaleMax) * 100)}%`;
@@ -82,18 +85,21 @@ export function UtilBar({
         />
       )}
       <div
-        className={clsx("absolute inset-y-0 left-0 rounded-full transition-all duration-500", ZONE_STYLES[zone].bar)}
+        className={clsx(
+          "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
+          tone === "brand" ? "bg-gradient-to-r from-brand-500 to-brand-600" : ZONE_STYLES[zone].bar,
+        )}
         style={{ width: pct(utilization) }}
       />
       {showMarkers && (
         <>
           <span
-            className="absolute -inset-y-1 w-px bg-emerald-600/40"
+            className={clsx("absolute -inset-y-1 w-px", tone === "brand" ? "bg-ink/15" : "bg-emerald-600/40")}
             style={{ left: pct(settings.greenMax) }}
             title={`Limite Zona Verde (${settings.greenMax}%)`}
           />
           <span
-            className="absolute -inset-y-1 w-px bg-rose-600/50"
+            className={clsx("absolute -inset-y-1 w-px", tone === "brand" ? "bg-ink/45" : "bg-rose-600/50")}
             style={{ left: pct(settings.yellowMax) }}
             title={`Limite Zona Amarela (${settings.yellowMax}%)`}
           />
@@ -256,6 +262,34 @@ export function SectionTitle({ title, description, actions }: { title: string; d
       <div>
         <h2 className="text-lg font-extrabold text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+/** Cabeçalho de card com ícone de traço fino, título e descrição curta. */
+export function PanelHeader({
+  icon,
+  title,
+  description,
+  actions,
+  className,
+}: {
+  icon: ReactNode;
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={clsx("flex items-start justify-between gap-4", className)}>
+      <div className="flex items-start gap-3.5">
+        <span className="mt-0.5 text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
+        <div>
+          <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+        </div>
       </div>
       {actions}
     </div>

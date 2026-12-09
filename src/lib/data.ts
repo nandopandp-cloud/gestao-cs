@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import {
   buildSnapshot,
@@ -118,36 +118,4 @@ export async function getPortfolioBreakdown(): Promise<PortfolioBreakdown> {
       clients: all.clients.filter((c) => c.portfolioId === portfolio.id),
     }).team,
   }));
-}
-
-export type ActivityItem = {
-  id: number;
-  actorName: string | null;
-  actorEmail: string;
-  action: string;
-  description: string;
-  createdAt: string;
-  portfolioName: string | null;
-};
-
-export async function getRecentActivity(limit = 8): Promise<ActivityItem[]> {
-  const scope = await getScope();
-  const visible = visiblePortfolioIds(scope);
-  if (!visible.size) return [];
-  const base = db
-    .select({
-      id: schema.activityLog.id,
-      actorName: schema.activityLog.actorName,
-      actorEmail: schema.activityLog.actorEmail,
-      action: schema.activityLog.action,
-      description: schema.activityLog.description,
-      createdAt: schema.activityLog.createdAt,
-      portfolioName: schema.portfolios.name,
-    })
-    .from(schema.activityLog)
-    .leftJoin(schema.portfolios, eq(schema.activityLog.portfolioId, schema.portfolios.id));
-  const rows = await (scope.portfolioId != null ? base.where(eq(schema.activityLog.portfolioId, scope.portfolioId)) : base)
-    .orderBy(desc(schema.activityLog.createdAt))
-    .limit(limit);
-  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
 }

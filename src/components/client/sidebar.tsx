@@ -108,7 +108,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-brand-950 text-brand-100 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-gradient-to-b from-brand-950 via-brand-900 to-[#3b1f74] text-brand-100 lg:flex">
         <div className="px-4 pt-5 pb-4">
           <Link href="/" className="block">
             <Image src="/logo-jovens-genios.png" alt="Jovens Gênios" width={318} height={178} priority className="-my-6 -ml-3 h-auto w-48" />

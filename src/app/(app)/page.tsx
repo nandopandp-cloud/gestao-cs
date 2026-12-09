@@ -1,43 +1,33 @@
 import clsx from "clsx";
 import Link from "next/link";
-import { ArrowRight, Building2, Clock, Gauge, History, Inbox, Siren, UserPlus, UsersRound } from "lucide-react";
-import { getPortfolioBreakdown, getRecentActivity, getSnapshot, type PortfolioBreakdown } from "@/lib/data";
+import type { ReactNode } from "react";
+import { ArrowRight, ChartNoAxesColumnIncreasing, Goal, Layers, Siren, UserPlus, Users, Zap } from "lucide-react";
+import { getPortfolioBreakdown, getSnapshot, type PortfolioBreakdown } from "@/lib/data";
 import { portfolioLabel } from "@/lib/scope";
 import { fmtHours, fmtNum, fmtPct, type Zone, ZONE_META, zoneRule } from "@/lib/capacity";
-import {
-  Avatar,
-  ClusterBadge,
-  EmptyState,
-  PageHeader,
-  SectionTitle,
-  StatCard,
-  UtilBar,
-  UtilPct,
-  ZONE_STYLES,
-  ZoneBadge,
-  ZoneIcon,
-} from "@/components/ui";
+import { Avatar, ClusterBadge, EmptyState, PageHeader, PanelHeader, UtilBar, UtilPct, ZONE_STYLES, ZoneBadge } from "@/components/ui";
 
 export const metadata = { title: "Painel" };
 
+type Snapshot = Awaited<ReturnType<typeof getSnapshot>>;
+
 export default async function DashboardPage() {
-  const [snap, activity, breakdown] = await Promise.all([getSnapshot(), getRecentActivity(), getPortfolioBreakdown()]);
+  const [snap, breakdown] = await Promise.all([getSnapshot(), getPortfolioBreakdown()]);
   const { team, settings, clusters, scope } = snap;
-  const user = scope.user;
   const consolidated = scope.isAdmin && scope.portfolioId == null;
   const overloaded = snap.collaborators.filter((c) => c.zone === "vermelha");
   const ranking = [...snap.collaborators].sort((a, b) => b.utilization - a.utilization);
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={`${today} · ${portfolioLabel(scope.portfolio)}`}
-        title={`Olá, ${user.firstName}!`}
+        title={`Olá, ${scope.user.firstName}!`}
         description="Visão consolidada da capacidade do time de Sucesso do Cliente e da cobertura da carteira."
         actions={
           <>
-            <Link href="/distribuicao" className="btn btn-secondary">
+            <Link href="/distribuicao" className="btn btn-secondary shadow-sm">
               Distribuir clientes
             </Link>
             <Link href="/simulador" className="btn btn-primary">
@@ -48,35 +38,36 @@ export default async function DashboardPage() {
       />
 
       {overloaded.length > 0 && (
-        <div role="alert" className="relative overflow-hidden rounded-2xl border border-rose-300 bg-gradient-to-r from-rose-600 to-rose-500 p-5 text-white shadow-lg shadow-rose-600/20">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <span className="flex size-12 shrink-0 animate-pulse items-center justify-center rounded-2xl bg-white/20">
-              <Siren className="size-6" />
-            </span>
-            <div className="flex-1">
-              <p className="text-lg font-extrabold">
-                Sobrecarga: {overloaded.length} colaboradora{overloaded.length > 1 ? "s" : ""} na Zona Vermelha
-              </p>
-              <p className="mt-0.5 text-sm text-rose-50">
-                {overloaded.map((c) => `${c.name} (${fmtPct(c.utilization)})`).join(" · ")}. {ZONE_META.vermelha.action} O ideal é o
-                time receber novas colaboradoras para distribuir a carteira de forma saudável.
-              </p>
-            </div>
-            <Link href="/equipe?zona=vermelha" className="btn shrink-0 bg-white text-rose-700 hover:bg-rose-50">
-              Ver detalhes
-            </Link>
+        <div
+          role="alert"
+          className="flex flex-col gap-4 rounded-2xl border border-rose-200/70 bg-gradient-to-r from-rose-50 to-rose-100/60 p-5 sm:flex-row sm:items-center"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-sm shadow-rose-500/30">
+            <Siren className="size-6" strokeWidth={1.8} />
+          </span>
+          <div className="flex-1">
+            <p className="text-base font-bold text-rose-700">
+              Sobrecarga: {overloaded.length} colaboradora{overloaded.length > 1 ? "s" : ""} na Zona Vermelha
+            </p>
+            <p className="mt-0.5 text-sm text-ink-soft">
+              <span className="text-rose-600">{overloaded.map((c) => `${c.name} (${fmtPct(c.utilization)})`).join(", ")}</span>.{" "}
+              {ZONE_META.vermelha.action}
+            </p>
           </div>
+          <Link href="/equipe?zona=vermelha" className="btn shrink-0 border border-rose-200 bg-white text-rose-700 shadow-sm hover:bg-rose-50">
+            Ver detalhes
+          </Link>
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
+        <Kpi
+          icon={<Users />}
           label="Clientes na carteira"
           value={team.clientCount}
-          icon={<Building2 className="size-4" />}
           hint={
             team.unassignedCount > 0 ? (
-              <Link href="/distribuicao" className="font-semibold text-amber-700 hover:underline">
+              <Link href="/distribuicao" className="text-amber-600 hover:underline">
                 {team.unassignedCount} sem responsável ({fmtHours(team.unassignedHours)}/sem)
               </Link>
             ) : (
@@ -84,46 +75,33 @@ export default async function DashboardPage() {
             )
           }
         />
-        <StatCard
+        <Kpi
+          icon={<Layers />}
           label="Demanda da carteira"
-          value={
-            <>
-              {fmtNum(team.demand)}
-              <span className="text-lg text-muted">h/sem</span>
-            </>
-          }
-          icon={<Clock className="size-4" />}
+          value={fmtHours(team.demand)}
+          unit="/sem"
           hint={`${fmtNum(team.demandMonthly)}h por mês (${fmtNum(settings.weeksPerMonth)} semanas)`}
         />
-        <StatCard
+        <Kpi
+          icon={<Zap />}
           label="Capacidade do time"
-          value={
-            <>
-              {fmtNum(team.capacity)}
-              <span className="text-lg text-muted">h/sem</span>
-            </>
-          }
-          icon={<Gauge className="size-4" />}
+          value={fmtHours(team.capacity)}
+          unit="/sem"
           hint={
-            <span>
-              Utilização geral <UtilPct utilization={team.utilization} zone={team.zone} /> · {team.headcount} colaboradora
-              {team.headcount === 1 ? "" : "s"}
-            </span>
+            <>
+              Utilização geral <span className="font-bold text-brand-600 tabular-nums">{fmtPct(team.utilization)}</span>
+            </>
           }
         />
-        <StatCard
-          tone="brand"
-          label="Time ideal (zona verde)"
-          value={
-            <>
-              {team.headcountHealthy}
-              <span className="text-lg text-brand-300"> pessoas</span>
-            </>
-          }
-          icon={<UsersRound className="size-4" />}
+        <Kpi
+          highlight
+          icon={<Goal />}
+          label="Time ideal (Zona Verde)"
+          value={team.headcountHealthy}
+          unit={team.headcountHealthy === 1 ? "pessoa" : "pessoas"}
           hint={
             team.gap > 0
-              ? `Faltam ${team.gap} para operar com saúde`
+              ? `${team.gap === 1 ? "Falta" : "Faltam"} ${team.gap} para operar com saúde`
               : team.gap < 0
                 ? `Folga de ${-team.gap} pessoa${team.gap === -1 ? "" : "s"} na operação`
                 : "Time exatamente dimensionado"
@@ -135,126 +113,135 @@ export default async function DashboardPage() {
 
       {consolidated && <BreakdownTable breakdown={breakdown} settings={settings} />}
 
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <section className="card p-6">
-          <SectionTitle
+          <PanelHeader
+            icon={<ChartNoAxesColumnIncreasing />}
             title="Utilização por colaboradora"
             description={`Capacidade padrão: ${settings.hoursPerDay}h/dia × ${settings.daysPerWeek} dias = ${fmtHours(team.standardCapacity)} por semana.`}
             actions={
-              <Link href="/equipe" className="btn btn-ghost btn-sm">
+              <Link href="/equipe" className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
                 Ver equipe <ArrowRight className="size-3.5" />
               </Link>
             }
           />
-          {ranking.length === 0 ? (
-            <EmptyState
-              icon={<UserPlus className="size-6" />}
-              title="Nenhuma colaboradora cadastrada"
-              text="Cadastre o time para acompanhar a utilização de cada pessoa."
-              action={
-                <Link href="/equipe" className="btn btn-primary">
-                  Cadastrar equipe
-                </Link>
-              }
-            />
-          ) : (
-            <ul className="space-y-4">
-              {ranking.map((c) => (
-                <li key={c.id}>
-                  <Link href={`/equipe/${c.id}`} className="group flex items-center gap-3">
-                    <Avatar name={c.name} src={c.avatarUrl} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-bold group-hover:text-brand-700">{c.name}</span>
-                        <span className="shrink-0 text-xs text-muted">
-                          {fmtHours(c.allocated)} / {fmtHours(c.capacity)} · <UtilPct utilization={c.utilization} zone={c.zone} />
-                        </span>
-                      </div>
-                      <UtilBar utilization={c.utilization} zone={c.zone} settings={settings} />
-                    </div>
+          <div className="mt-5 border-t border-line pt-5">
+            {ranking.length === 0 ? (
+              <EmptyState
+                icon={<UserPlus className="size-6" />}
+                title="Nenhuma colaboradora cadastrada"
+                text="Cadastre o time para acompanhar a utilização de cada pessoa."
+                action={
+                  <Link href="/equipe" className="btn btn-primary">
+                    Cadastrar equipe
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+                }
+              />
+            ) : (
+              <ul className="space-y-5">
+                {ranking.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/equipe/${c.id}`} className="group flex items-center gap-4">
+                      <Avatar name={c.name} src={c.avatarUrl} size="md" className="size-9" />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex items-baseline justify-between gap-2">
+                          <span className="truncate text-[15px] font-semibold text-ink group-hover:text-brand-700">{c.name}</span>
+                          <span className="shrink-0 text-sm text-muted tabular-nums">
+                            {fmtHours(c.allocated)} / {fmtHours(c.capacity)} ·{" "}
+                            <UtilPct utilization={c.utilization} zone={c.zone} className="font-bold" />
+                          </span>
+                        </div>
+                        <UtilBar utilization={c.utilization} zone={c.zone} settings={settings} tone="brand" className="h-2" />
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
 
         <section className="card p-6">
-          <SectionTitle title="Faixas de governança" description="Rubrica de decisão para novos contratos." />
-          <div className="space-y-3">
-            {(["verde", "amarela", "vermelha"] as Zone[]).map((z) => (
-              <Link
-                key={z}
-                href={`/equipe?zona=${z}`}
-                className={clsx(
-                  "flex items-start gap-3 rounded-xl border p-4 transition hover:shadow-md",
-                  ZONE_STYLES[z].border,
-                  ZONE_STYLES[z].bg,
-                )}
-              >
-                <span className={clsx("mt-0.5 rounded-lg bg-white p-1.5", ZONE_STYLES[z].text)}>
-                  <ZoneIcon zone={z} className="size-4" />
-                </span>
-                <div className="flex-1">
-                  <div className="flex items-baseline justify-between">
-                    <p className={clsx("font-extrabold", ZONE_STYLES[z].text)}>
-                      {ZONE_META[z].label} <span className="text-xs font-semibold opacity-80">({zoneRule(z, settings)})</span>
-                    </p>
-                    <span className={clsx("text-2xl font-extrabold tabular-nums", ZONE_STYLES[z].text)}>{team.zoneCounts[z]}</span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-ink-soft">{ZONE_META[z].action}</p>
-                </div>
-              </Link>
-            ))}
+          <PanelHeader icon={<Layers />} title="Faixas de governança" description="Rubrica de decisão para novos contratos." />
+          <div className="mt-5 space-y-2.5">
+            {(["verde", "amarela", "vermelha"] as Zone[]).map((z) => {
+              const count = team.zoneCounts[z];
+              const alert = z === "vermelha" && count > 0;
+              return (
+                <Link
+                  key={z}
+                  href={`/equipe?zona=${z}`}
+                  title={ZONE_META[z].action}
+                  className={clsx(
+                    "flex items-center gap-3.5 rounded-xl px-4 py-3 transition",
+                    alert ? "bg-rose-50 hover:bg-rose-100/70" : "bg-canvas hover:bg-brand-50",
+                  )}
+                >
+                  <span className={clsx("size-2 rounded-full", ZONE_STYLES[z].dot)} />
+                  <span className="flex-1 text-sm">
+                    <span className="font-semibold text-ink">{ZONE_META[z].label}</span>{" "}
+                    <span className="text-muted">({zoneRule(z, settings)})</span>
+                  </span>
+                  <span className={clsx("text-lg font-bold tabular-nums", alert ? "text-rose-600" : "text-ink")}>{count}</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </div>
 
-      <section className="card overflow-hidden">
-        <div className="p-6 pb-2">
-          <SectionTitle
-            title="Capacidade por cluster"
-            description={`Quantos clientes de cada cluster uma colaboradora de ${fmtHours(team.standardCapacity)}/semana consegue atender.`}
-          />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+      <section className="card p-6">
+        <PanelHeader
+          icon={<Layers />}
+          title="Capacidade por cluster"
+          description={`Quantos clientes de cada cluster uma colaboradora de ${fmtHours(team.standardCapacity)}/semana consegue atender.`}
+        />
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="border-y border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
-                <th className="px-6 py-3">Cluster</th>
-                <th className="px-4 py-3 text-right">Horas/semana</th>
-                <th className="px-4 py-3 text-right">Horas/mês</th>
-                <th className="px-4 py-3 text-right">Clientes</th>
-                <th className="px-4 py-3 text-right">Demanda/sem</th>
-                <th className="px-4 py-3">Peso na demanda</th>
-                <th className="px-4 py-3 text-right">Por colaboradora (verde)</th>
-                <th className="px-6 py-3 text-right">Por colaboradora (100%)</th>
+              <tr className="text-xs font-semibold text-ink-soft">
+                <Th first>Cluster</Th>
+                <Th>Horas/semana</Th>
+                <Th>Horas/mês</Th>
+                <Th>Clientes</Th>
+                <Th>Demanda/sem</Th>
+                <Th>Peso na demanda</Th>
+                <Th>
+                  Por colaboradora
+                  <br />
+                  (Verde)
+                </Th>
+                <Th last>
+                  Por colaboradora
+                  <br />
+                  (100%)
+                </Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {clusters.map((c) => (
-                <tr key={c.id} className="hover:bg-brand-50/40">
-                  <td className="px-6 py-3.5">
+                <tr key={c.id}>
+                  <td className="px-3 py-3.5">
                     <ClusterBadge name={c.name} color={c.color} />
                   </td>
-                  <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{fmtHours(c.weeklyHours)}</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums text-ink-soft">{fmtHours(c.monthlyHours)}</td>
-                  <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{c.clientCount}</td>
-                  <td className="px-4 py-3.5 text-right tabular-nums">{fmtHours(c.totalWeeklyHours)}</td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-brand-50">
+                  <td className="px-3 py-3.5 text-center font-semibold tabular-nums">{fmtHours(c.weeklyHours)}</td>
+                  <td className="px-3 py-3.5 text-center text-ink-soft tabular-nums">{fmtHours(c.monthlyHours)}</td>
+                  <td className="px-3 py-3.5 text-center font-semibold tabular-nums">{c.clientCount}</td>
+                  <td className="px-3 py-3.5 text-center text-ink-soft tabular-nums">{fmtHours(c.totalWeeklyHours)}</td>
+                  <td className="px-3 py-3.5">
+                    <div className="flex items-center justify-center gap-3">
+                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
                         <div className="h-full rounded-full" style={{ width: `${c.share}%`, backgroundColor: c.color }} />
                       </div>
-                      <span className="text-xs text-muted tabular-nums">{fmtPct(c.share)}</span>
+                      <span className="w-9 text-right text-xs text-muted tabular-nums">{fmtPct(c.share)}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 text-right">
-                    <span className="chip bg-emerald-50 text-emerald-700">
+                  <td className="px-3 py-3.5 text-center">
+                    <span className="chip bg-emerald-50 font-medium text-emerald-700">
                       {c.fitHealthy} cliente{c.fitHealthy === 1 ? "" : "s"}
                     </span>
                   </td>
-                  <td className="px-6 py-3.5 text-right text-ink-soft tabular-nums">
+                  <td className="px-3 py-3.5 text-center text-ink-soft tabular-nums">
                     {c.fitMax} cliente{c.fitMax === 1 ? "" : "s"}
                   </td>
                 </tr>
@@ -263,92 +250,118 @@ export default async function DashboardPage() {
           </table>
         </div>
       </section>
-
-      <section className="card p-6">
-        <SectionTitle title="Atividade recente" description="Últimas alterações feitas na plataforma." />
-        {activity.length === 0 ? (
-          <div className="flex items-center gap-3 rounded-xl bg-canvas p-4 text-sm text-muted">
-            <Inbox className="size-4" /> Nenhuma alteração registrada ainda.
-          </div>
-        ) : (
-          <ol className="relative space-y-4 border-l border-line pl-5">
-            {activity.map((a) => (
-              <li key={a.id} className="relative">
-                <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-white bg-brand-400" />
-                <p className="text-sm text-ink">{a.description}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-                  <History className="size-3" />
-                  {a.actorName ?? a.actorEmail}
-                  {consolidated && a.portfolioName ? ` · ${a.portfolioName}` : ""} ·{" "}
-                  {new Date(a.createdAt).toLocaleString("pt-BR", {
-                    day: "2-digit",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZone: "America/Sao_Paulo",
-                  })}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
     </div>
   );
 }
 
-function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown; settings: Awaited<ReturnType<typeof getSnapshot>>["settings"] }) {
+function Kpi({
+  icon,
+  label,
+  value,
+  unit,
+  hint,
+  highlight,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  hint?: ReactNode;
+  highlight?: boolean;
+}) {
   return (
-    <section className="card overflow-hidden">
-      <div className="p-6 pb-2">
-        <SectionTitle title="Comparativo entre carteiras" description="Cobertura e saúde de cada carteira. Use o seletor no menu para entrar em uma delas." />
-      </div>
-      <div className="overflow-x-auto">
+    <div
+      className={clsx(
+        "rounded-2xl border p-5",
+        highlight ? "border-brand-200 bg-gradient-to-br from-brand-50 to-brand-100/70 shadow-sm shadow-brand-200/40" : "card",
+      )}
+    >
+      <span className="text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
+      <p className="mt-3 text-sm font-medium text-ink-soft">{label}</p>
+      <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink tabular-nums">
+        {value}
+        {unit && <span className={clsx("text-xl text-ink-soft", unit.startsWith("/") ? "font-medium" : "ml-1.5 font-bold")}>{unit}</span>}
+      </p>
+      {hint && <div className="mt-1.5 text-sm text-muted">{hint}</div>}
+    </div>
+  );
+}
+
+function Th({ children, first, last }: { children: ReactNode; first?: boolean; last?: boolean }) {
+  return (
+    <th
+      className={clsx(
+        "bg-canvas px-3 py-3 leading-tight font-semibold",
+        first ? "rounded-l-xl text-left" : "text-center",
+        last && "rounded-r-xl",
+      )}
+    >
+      {children}
+    </th>
+  );
+}
+
+function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown; settings: Snapshot["settings"] }) {
+  return (
+    <section className="card p-6">
+      <PanelHeader
+        icon={<Layers />}
+        title="Comparativo entre carteiras"
+        description="Cobertura e saúde de cada carteira. Use o seletor no menu para entrar em uma delas."
+      />
+      <div className="mt-5 overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
           <thead>
-            <tr className="border-y border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
-              <th className="px-6 py-3">Carteira</th>
-              <th className="px-4 py-3 text-right">Clientes</th>
-              <th className="px-4 py-3 text-right">Demanda/sem</th>
-              <th className="px-4 py-3 text-right">Colaboradoras</th>
-              <th className="px-4 py-3 text-right">Capacidade/sem</th>
-              <th className="px-4 py-3">Utilização</th>
-              <th className="px-6 py-3 text-right">Time ideal (verde)</th>
+            <tr className="text-xs font-semibold text-ink-soft">
+              <Th first>Carteira</Th>
+              <Th>Clientes</Th>
+              <Th>Demanda/sem</Th>
+              <Th>Colaboradoras</Th>
+              <Th>Capacidade/sem</Th>
+              <Th>Utilização</Th>
+              <Th last>Time ideal (Verde)</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {breakdown.map(({ portfolio, team }) => (
-              <tr key={portfolio.id} className="hover:bg-brand-50/40">
-                <td className="px-6 py-3.5">
-                  <p className="font-bold">{portfolio.name}</p>
+              <tr key={portfolio.id}>
+                <td className="px-3 py-3.5">
+                  <p className="font-semibold">{portfolio.name}</p>
                   <p className="text-xs text-muted">{portfolio.managerName ?? "Sem gestora"}</p>
                 </td>
-                <td className="px-4 py-3.5 text-right tabular-nums">
+                <td className="px-3 py-3.5 text-center tabular-nums">
                   {team.clientCount}
-                  {team.unassignedCount > 0 && <span className="block text-[11px] text-amber-700">{team.unassignedCount} sem responsável</span>}
+                  {team.unassignedCount > 0 && <span className="block text-[11px] text-amber-600">{team.unassignedCount} sem responsável</span>}
                 </td>
-                <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{fmtHours(team.demand)}</td>
-                <td className="px-4 py-3.5 text-right tabular-nums">
+                <td className="px-3 py-3.5 text-center font-semibold tabular-nums">{fmtHours(team.demand)}</td>
+                <td className="px-3 py-3.5 text-center tabular-nums">
                   {team.headcount}
-                  {team.zoneCounts.vermelha > 0 && <span className="block text-[11px] font-bold text-rose-600">{team.zoneCounts.vermelha} em sobrecarga</span>}
+                  {team.zoneCounts.vermelha > 0 && <span className="block text-[11px] text-rose-600">{team.zoneCounts.vermelha} em sobrecarga</span>}
                 </td>
-                <td className="px-4 py-3.5 text-right tabular-nums">{fmtHours(team.capacity)}</td>
-                <td className="px-4 py-3.5">
+                <td className="px-3 py-3.5 text-center text-ink-soft tabular-nums">{fmtHours(team.capacity)}</td>
+                <td className="px-3 py-3.5">
                   {team.capacity > 0 ? (
-                    <div className="flex min-w-40 items-center gap-2">
-                      <UtilBar utilization={team.utilization} zone={team.zone} settings={settings} className="flex-1" showMarkers={false} />
-                      <UtilPct utilization={team.utilization} zone={team.zone} className="w-12 text-right text-xs" />
+                    <div className="flex min-w-40 items-center gap-3">
+                      <UtilBar
+                        utilization={team.utilization}
+                        zone={team.zone}
+                        settings={settings}
+                        tone="brand"
+                        className="h-2 flex-1"
+                        showMarkers={false}
+                      />
+                      <UtilPct utilization={team.utilization} zone={team.zone} className="w-12 text-right text-xs font-bold" />
                     </div>
                   ) : (
-                    <span className="text-xs text-muted">{team.demand > 0 ? "Sem time cadastrado" : "—"}</span>
+                    <span className="block text-center text-xs text-muted">{team.demand > 0 ? "Sem time cadastrado" : "—"}</span>
                   )}
                 </td>
-                <td className="px-6 py-3.5 text-right">
-                  <span className="font-extrabold tabular-nums">{team.headcountHealthy}</span>
+                <td className="px-3 py-3.5 text-center">
+                  <span className="font-bold tabular-nums">{team.headcountHealthy}</span>
                   {team.gap > 0 ? (
-                    <span className="ml-2 chip bg-rose-50 text-rose-700">faltam {team.gap}</span>
+                    <span className="ml-2 chip bg-rose-50 font-medium text-rose-600">faltam {team.gap}</span>
                   ) : team.demand > 0 ? (
-                    <span className="ml-2 chip bg-emerald-50 text-emerald-700">coberta</span>
+                    <span className="ml-2 chip bg-emerald-50 font-medium text-emerald-700">coberta</span>
                   ) : null}
                 </td>
               </tr>
@@ -360,7 +373,7 @@ function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown
   );
 }
 
-function Coverage({ snap }: { snap: Awaited<ReturnType<typeof getSnapshot>> }) {
+function Coverage({ snap }: { snap: Snapshot }) {
   const { team, settings } = snap;
   const total = Math.max(team.headcount, team.headcountHealthy, 1);
   const people = Array.from({ length: total }, (_, i) => {
@@ -370,43 +383,45 @@ function Coverage({ snap }: { snap: Awaited<ReturnType<typeof getSnapshot>> }) {
   });
 
   return (
-    <section className="card relative overflow-hidden p-6 sm:p-8">
-      <div className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-brand-100/60 blur-3xl" />
-      <div className="relative grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+    <section className="card p-6 sm:p-7">
+      <PanelHeader icon={<Layers />} title="Cobertura da carteira" />
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1.25fr_1fr]">
         <div>
-          <p className="text-xs font-bold tracking-[0.18em] text-brand-500 uppercase">Cobertura da carteira</p>
-          <h2 className="mt-2 text-2xl leading-snug font-extrabold text-ink">
+          <p className="max-w-md text-xl leading-snug font-semibold text-ink">
             {team.demand === 0 ? (
               "Cadastre clientes para calcular quantas colaboradoras cobrem a carteira."
             ) : (
               <>
-                Para atender <span className="text-brand-600">{fmtHours(team.demand)}/semana</span> com saúde, o time precisa de{" "}
-                <span className="text-brand-600">{team.headcountHealthy} colaboradora{team.headcountHealthy === 1 ? "" : "s"}</span>.
+                Para atender <span className="font-bold text-brand-600">{fmtHours(team.demand)}/semana</span> com saúde, o time precisa de{" "}
+                <span className="font-bold text-brand-600">
+                  {team.headcountHealthy} colaboradora{team.headcountHealthy === 1 ? "" : "s"}
+                </span>
+                .
               </>
             )}
-          </h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
             <Metric label="Time atual" value={team.headcount} hint={`${fmtHours(team.capacity)}/sem`} />
-            <Metric label={`Mínimo a 100%`} value={team.headcountMax} hint="sem folga nenhuma" />
+            <Metric label="Mínimo a 100%" value={team.headcountMax} hint="Sem folga" />
             <Metric
-              label={`Saudável (≤ ${fmtNum(settings.greenMax)}%)`}
+              highlight
+              label={`Saudável (≤${fmtNum(settings.greenMax)}%)`}
               value={team.headcountHealthy}
-              hint={team.gap > 0 ? `faltam ${team.gap}` : "time coberto"}
-              highlight={team.gap > 0 ? "vermelha" : "verde"}
+              hint={team.gap > 0 ? `${team.gap === 1 ? "Falta" : "Faltam"} ${team.gap}` : "Time coberto"}
             />
           </div>
         </div>
 
-        <div>
-          <div className="flex flex-wrap gap-2">
+        <div className="lg:border-l lg:border-line lg:pl-8">
+          <div className="flex flex-wrap gap-2.5">
             {people.map((kind, i) => (
               <span
                 key={i}
                 className={clsx(
-                  "flex size-10 items-center justify-center rounded-xl text-xs font-bold",
-                  kind === "ok" && "bg-brand-600 text-white",
-                  kind === "extra" && "bg-emerald-100 text-emerald-700",
-                  kind === "missing" && "border-2 border-dashed border-rose-300 bg-rose-50 text-rose-500",
+                  "flex size-10 items-center justify-center rounded-full text-sm font-semibold",
+                  kind === "ok" && "bg-brand-600 text-white shadow-sm shadow-brand-600/30",
+                  kind === "extra" && "bg-brand-100 text-brand-700",
+                  kind === "missing" && "border border-dashed border-rose-300 text-rose-400",
                 )}
                 title={kind === "ok" ? "Colaboradora necessária" : kind === "extra" ? "Folga" : "Vaga a contratar"}
               >
@@ -414,27 +429,27 @@ function Coverage({ snap }: { snap: Awaited<ReturnType<typeof getSnapshot>> }) {
               </span>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded bg-brand-600" /> Necessárias e já no time
+              <span className="size-2.5 rounded-full bg-brand-600" /> Necessárias e já no time
             </span>
             {team.gap < 0 && (
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded bg-emerald-100" /> Folga para absorver novos contratos
+                <span className="size-2.5 rounded-full bg-brand-100" /> Folga para novos contratos
               </span>
             )}
             {team.gap > 0 && (
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded border-2 border-dashed border-rose-300" /> Reforço recomendado
+                <span className="size-2.5 rounded-full border border-dashed border-rose-400" /> Reforço recomendado
               </span>
             )}
           </div>
-          <div className="mt-5">
-            <div className="mb-1.5 flex justify-between text-xs">
-              <span className="font-semibold text-ink-soft">Utilização geral do time</span>
-              <ZoneBadge zone={team.zone} />
+          <div className="mt-8">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-ink-soft">Utilização geral do time</span>
+              {team.capacity > 0 && <ZoneBadge zone={team.zone} quiet />}
             </div>
-            <UtilBar utilization={team.utilization} zone={team.zone} settings={settings} className="h-3" />
+            <UtilBar utilization={team.utilization} zone={team.zone} settings={settings} tone="brand" className="h-2" />
           </div>
         </div>
       </div>
@@ -442,17 +457,12 @@ function Coverage({ snap }: { snap: Awaited<ReturnType<typeof getSnapshot>> }) {
   );
 }
 
-function Metric({ label, value, hint, highlight }: { label: string; value: number; hint: string; highlight?: Zone }) {
+function Metric({ label, value, hint, highlight }: { label: string; value: number; hint: string; highlight?: boolean }) {
   return (
-    <div
-      className={clsx(
-        "rounded-xl border p-3.5",
-        highlight ? clsx(ZONE_STYLES[highlight].border, ZONE_STYLES[highlight].bg) : "border-line bg-canvas/50",
-      )}
-    >
-      <p className="text-[11px] font-bold tracking-wide text-muted uppercase">{label}</p>
-      <p className={clsx("mt-1 text-2xl font-extrabold tabular-nums", highlight && ZONE_STYLES[highlight].text)}>{value}</p>
-      <p className="text-xs text-muted">{hint}</p>
+    <div className={clsx("rounded-xl border p-4", highlight ? "border-brand-200 bg-brand-50" : "border-line bg-white")}>
+      <p className={clsx("text-xs font-medium", highlight ? "text-brand-700" : "text-ink-soft")}>{label}</p>
+      <p className={clsx("mt-1.5 text-2xl font-bold tabular-nums", highlight ? "text-brand-600" : "text-ink")}>{value}</p>
+      <p className="mt-0.5 text-xs text-muted">{hint}</p>
     </div>
   );
 }

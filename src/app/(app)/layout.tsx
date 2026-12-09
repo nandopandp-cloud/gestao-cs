@@ -24,7 +24,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         unassigned={team.unassignedCount}
         signOutAction={signOutAction}
       />
-      <main className="lg:pl-64">
+      <main className="relative isolate lg:pl-64">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-0 right-0 -z-10 h-[460px] w-full max-w-[760px] bg-[radial-gradient(ellipse_at_top_right,var(--color-brand-100)_0%,rgb(236_228_255/0.45)_35%,transparent_70%)]"
+        />
         <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
           {withoutPortfolio ? (
             <div className="card mx-auto mt-10 flex max-w-lg flex-col items-center px-8 py-14 text-center">
