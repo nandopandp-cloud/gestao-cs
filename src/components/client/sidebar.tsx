@@ -200,7 +200,8 @@ export function Sidebar({
             <Link href="/" className="block">
               <Image src="/logo-jovens-genios.png" alt="Jovens Gênios" width={318} height={178} priority className="-my-6 -ml-3 h-auto w-48" />
             </Link>
-            <p className="mt-1 pl-1 text-[11px] font-bold tracking-[0.2em] whitespace-nowrap text-brand-400 uppercase">Gestão de CS</p>
+            {/* Recuo alinhado ao início do texto "Jovens Gênios" dentro do logo (x=122 de 318px, logo com 192px e -12px de margem). */}
+            <p className="mt-1 pl-[65px] text-[11px] font-bold tracking-[0.2em] whitespace-nowrap text-brand-400 uppercase">Gestão de CS</p>
           </div>
         )}
 
