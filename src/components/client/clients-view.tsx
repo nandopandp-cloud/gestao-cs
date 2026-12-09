@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui";
 import { ClientDialog } from "./forms";
 import { FormError, Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
-import { ClusterInlineSelect, HoursInlineInput } from "./client-inline";
+import { ClientMobileCard, ClusterInlineSelect, HoursInlineInput } from "./client-inline";
 import { useToast } from "./toast";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 
@@ -59,16 +59,34 @@ export function ClientsView({
   const totalHours = filtered.reduce((s, c) => s + clientHours(c, clusterById), 0);
   const unassigned = clients.filter((c) => !c.collaboratorId).length;
 
+  const rowActions = (c: (typeof clients)[number]) => (
+    <>
+      <button className="btn btn-ghost btn-sm" onClick={() => setDialog({ client: c })} title="Editar" aria-label={`Editar ${c.name}`}>
+        <Pencil className="size-3.5" />
+      </button>
+      <button
+        className="btn btn-ghost btn-sm hover:text-rose-600"
+        title="Excluir"
+        aria-label={`Excluir ${c.name}`}
+        onClick={() => {
+          if (confirm(`Excluir o cliente ${c.name} da carteira?`)) start(async () => void toast.result(await deleteClient(c.id)));
+        }}
+      >
+        <Trash2 className="size-3.5" />
+      </button>
+    </>
+  );
+
   return (
     <>
-      <div className="card mb-5 flex flex-wrap items-center gap-3 p-3">
-        <div className="relative min-w-56 flex-1">
+      <div className="card mb-5 grid grid-cols-2 gap-2 p-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="relative col-span-2 sm:min-w-56 sm:flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input className="input pl-9" placeholder="Buscar cliente…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {consolidated && (
           <select
-            className="input w-auto"
+            className="input w-full sm:w-auto"
             value={portfolioFilter}
             onChange={(e) => setPortfolioFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
           >
@@ -80,7 +98,7 @@ export function ClientsView({
             ))}
           </select>
         )}
-        <select className="input w-auto" value={cluster} onChange={(e) => setCluster(e.target.value === "all" ? "all" : Number(e.target.value))}>
+        <select className="input w-full sm:w-auto" value={cluster} onChange={(e) => setCluster(e.target.value === "all" ? "all" : Number(e.target.value))}>
           <option value="all">Todos os clusters</option>
           {clusters.map((c) => (
             <option key={c.id} value={c.id}>
@@ -88,7 +106,7 @@ export function ClientsView({
             </option>
           ))}
         </select>
-        <select className="input w-auto" value={owner} onChange={(e) => setOwner(e.target.value)}>
+        <select className="input w-full sm:w-auto" value={owner} onChange={(e) => setOwner(e.target.value)}>
           <option value="all">Todas as responsáveis</option>
           <option value={NONE}>Sem responsável ({unassigned})</option>
           {collaborators.map((c) => (
@@ -98,7 +116,7 @@ export function ClientsView({
           ))}
         </select>
         {subportfolios.length > 0 && (
-          <select className="input w-auto" value={sub} onChange={(e) => setSub(e.target.value)}>
+          <select className="input w-full sm:w-auto" value={sub} onChange={(e) => setSub(e.target.value)}>
             <option value="all">Todas as subcarteiras</option>
             {subportfolios.map((s) => (
               <option key={s} value={s}>
@@ -107,7 +125,7 @@ export function ClientsView({
             ))}
           </select>
         )}
-        <div className="ml-auto flex gap-2">
+        <div className="col-span-2 grid grid-cols-2 gap-2 sm:ml-auto sm:flex">
           <button className="btn btn-secondary" onClick={() => setImporting(true)}>
             <Upload className="size-4" /> Importar
           </button>
@@ -134,7 +152,46 @@ export function ClientsView({
           }
         />
       ) : (
-        <div className="card overflow-hidden">
+        <>
+        <div className="space-y-3 md:hidden">
+          {filtered.map((c) => {
+            const cl = clusterById.get(c.clusterId);
+            const h = clientHours(c, clusterById);
+            const ownerStats = c.collaboratorId ? collabById.get(c.collaboratorId) : undefined;
+            const meta = [consolidated ? portfolioName(c.portfolioId) : null, c.subportfolio, c.notes].filter(Boolean).join(" · ");
+            return (
+              <ClientMobileCard
+                key={c.id}
+                client={c}
+                clusters={clusters}
+                weeklyHours={h}
+                standardHours={cl?.weeklyHours ?? 0}
+                weeksPerMonth={settings.weeksPerMonth}
+                meta={meta || undefined}
+                alert={ownerStats?.zone === "vermelha"}
+                owner={
+                  <ReassignSelect
+                    clientId={c.id}
+                    currentId={c.collaboratorId}
+                    hours={h}
+                    collaborators={collaborators.filter((o) => o.portfolioId === c.portfolioId)}
+                    settings={settings}
+                    className="w-full"
+                  />
+                }
+                actions={rowActions(c)}
+              />
+            );
+          })}
+          {filtered.length === 0 ? (
+            <p className="card px-6 py-10 text-center text-sm text-muted">Nenhum cliente encontrado com esses filtros.</p>
+          ) : (
+            <p className="px-1 pt-1 text-sm font-semibold text-ink-soft tabular-nums">
+              {filtered.length} cliente{filtered.length === 1 ? "" : "s"} · {fmtHours(totalHours)}/sem · {fmtHours(totalHours * settings.weeksPerMonth)}/mês
+            </p>
+          )}
+        </div>
+        <div className="card hidden overflow-hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm">
               <thead>
@@ -181,20 +238,7 @@ export function ClientsView({
                           className="max-w-60"
                         />
                       </td>
-                      <td className="px-6 py-3 text-right whitespace-nowrap">
-                        <button className="btn btn-ghost btn-sm" onClick={() => setDialog({ client: c })} title="Editar">
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-sm hover:text-rose-600"
-                          title="Excluir"
-                          onClick={() => {
-                            if (confirm(`Excluir o cliente ${c.name} da carteira?`)) start(async () => void toast.result(await deleteClient(c.id)));
-                          }}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </td>
+                      <td className="px-6 py-3 text-right whitespace-nowrap">{rowActions(c)}</td>
                     </tr>
                   );
                 })}
@@ -219,6 +263,7 @@ export function ClientsView({
             </table>
           </div>
         </div>
+        </>
       )}
 
       <ClientDialog

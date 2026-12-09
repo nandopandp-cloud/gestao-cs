@@ -21,7 +21,7 @@ import { Avatar, ClusterBadge, EmptyState, UtilBar, UtilPct, ZONE_STYLES, ZoneBa
 import { ClientDialog, CollaboratorDialog } from "./forms";
 import { Modal } from "./modal";
 import { ReassignSelect } from "./reassign-select";
-import { ClusterInlineSelect, HoursInlineInput } from "./client-inline";
+import { ClientMobileCard, ClusterInlineSelect, HoursInlineInput } from "./client-inline";
 import { useToast } from "./toast";
 import type { ScopeInfo } from "@/lib/scope";
 
@@ -58,9 +58,27 @@ export function CollaboratorDetail({
   const unassigned = clients.filter((cl) => !cl.collaboratorId);
   const others = collaborators.filter((o) => o.id !== c.id && o.portfolioId === c.portfolioId);
 
+  const clientActions = (cl: Client) => (
+    <>
+      <button className="btn btn-ghost btn-sm" onClick={() => setClientDialog({ client: cl })} title="Editar" aria-label={`Editar ${cl.name}`}>
+        <Pencil className="size-3.5" />
+      </button>
+      <button
+        className="btn btn-ghost btn-sm hover:text-rose-600"
+        title="Excluir cliente"
+        aria-label={`Excluir ${cl.name}`}
+        onClick={() => {
+          if (confirm(`Excluir o cliente ${cl.name} da carteira?`)) start(async () => void toast.result(await deleteClient(cl.id)));
+        }}
+      >
+        <Trash2 className="size-3.5" />
+      </button>
+    </>
+  );
+
   return (
     <div className="space-y-6">
-      <section className={clsx("card p-6", c.zone === "vermelha" && "border-2 border-rose-300")}>
+      <section className={clsx("card p-5 sm:p-6", c.zone === "vermelha" && "border-2 border-rose-300")}>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
           <div className="flex flex-1 items-center gap-4">
             <Avatar name={c.name} src={c.avatarUrl} size="lg" />
@@ -129,7 +147,29 @@ export function CollaboratorDetail({
             <EmptyState icon={<UserX className="size-6" />} title="Carteira vazia" text="Esta colaboradora ainda não tem clientes atribuídos." />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="space-y-3 px-4 pb-4 md:hidden">
+            {own.map((cl) => {
+              const cluster = clusterById.get(cl.clusterId);
+              const h = clientHours(cl, clusterById);
+              return (
+                <ClientMobileCard
+                  key={cl.id}
+                  client={cl}
+                  clusters={clusters}
+                  weeklyHours={h}
+                  standardHours={cluster?.weeklyHours ?? 0}
+                  weeksPerMonth={settings.weeksPerMonth}
+                  meta={cl.subportfolio ?? undefined}
+                  owner={
+                    <ReassignSelect clientId={cl.id} currentId={cl.collaboratorId} hours={h} collaborators={[c, ...others]} settings={settings} className="w-full" />
+                  }
+                  actions={clientActions(cl)}
+                />
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-y border-line bg-canvas/60 text-left text-xs font-bold tracking-wide text-muted uppercase">
@@ -162,26 +202,14 @@ export function CollaboratorDetail({
                       <td className="px-4 py-3">
                         <ReassignSelect clientId={cl.id} currentId={cl.collaboratorId} hours={h} collaborators={[c, ...others]} settings={settings} className="max-w-64" />
                       </td>
-                      <td className="px-6 py-3 text-right whitespace-nowrap">
-                        <button className="btn btn-ghost btn-sm" onClick={() => setClientDialog({ client: cl })} title="Editar">
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-sm hover:text-rose-600"
-                          title="Excluir cliente"
-                          onClick={() => {
-                            if (confirm(`Excluir o cliente ${cl.name} da carteira?`)) start(async () => void toast.result(await deleteClient(cl.id)));
-                          }}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </td>
+                      <td className="px-6 py-3 text-right whitespace-nowrap">{clientActions(cl)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

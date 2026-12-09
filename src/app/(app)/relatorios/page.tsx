@@ -54,7 +54,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
           )}
         </p>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <KpiCard
             icon={<Users />}
             label="Clientes atendidos"
@@ -179,7 +179,7 @@ function Delta({ value, fallback, unit = "", digits = 0, invert }: { value: numb
 
 function ChartCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <section className="card p-6">
+    <section className="card p-5 sm:p-6">
       <PanelHeader icon={<ChartNoAxesColumnIncreasing />} title={title} description={description} />
       <div className="mt-5">{children}</div>
     </section>
@@ -188,13 +188,62 @@ function ChartCard({ title, description, children }: { title: string; descriptio
 
 function AllocationTable({ data }: { data: ReportData }) {
   return (
-    <section className="card p-6">
+    <section className="card p-5 sm:p-6">
       <PanelHeader
         icon={<UsersRound />}
         title="Alocação por colaboradora"
         description="Clientes atendidos e utilização de cada pessoa no período selecionado."
       />
-      <div className="mt-5 overflow-x-auto">
+      <ul className="mt-4 divide-y divide-line md:hidden">
+        {data.collaborators.map((c) => (
+          <li key={c.id} className="py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color ?? "#c9c2dc" }} aria-hidden />
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-ink">{c.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    {c.role}
+                    {data.consolidated && c.portfolioName ? ` · ${c.portfolioName}` : ""}
+                  </p>
+                </div>
+              </div>
+              {c.end ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <UtilPct utilization={c.end.utilization} zone={c.end.zone} className="text-sm font-bold" />
+                  <ZoneBadge zone={c.end.zone} quiet />
+                </div>
+              ) : (
+                <p className="shrink-0 text-xs text-muted">Saiu do time</p>
+              )}
+            </div>
+            <dl className="mt-2.5 grid grid-cols-4 gap-2 pl-5 text-xs">
+              <div>
+                <dt className="text-muted">Clientes</dt>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {c.end ? c.end.clients : "—"}
+                  {c.end && c.startClients != null && c.startClients !== c.end.clients && (
+                    <span className="ml-1 font-normal text-muted">(era {c.startClients})</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Horas</dt>
+                <dd className="font-semibold text-ink tabular-nums">{c.end ? fmtHours(c.end.allocated) : "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Média</dt>
+                <dd className="font-semibold text-ink tabular-nums">{c.avgUtilization == null ? "—" : fmtPct(c.avgUtilization)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Pico</dt>
+                <dd className="font-semibold text-ink tabular-nums">{c.peakUtilization == null ? "—" : fmtPct(c.peakUtilization)}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] text-sm">
           <thead>
             <tr className="text-xs font-semibold text-ink-soft">

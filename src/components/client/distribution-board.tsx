@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { Flame, GripVertical, Inbox, Wand2 } from "lucide-react";
+import { ArrowRightLeft, Check, Flame, GripVertical, Inbox, Wand2 } from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition, type DragEvent } from "react";
 import { assignClient, autoDistributeUnassigned } from "@/app/actions";
 import {
@@ -44,6 +44,7 @@ export function DistributionBoard({
   const [over, setOver] = useState<string | null>(null);
   const [clusterFilter, setClusterFilter] = useState<number | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
+  const [moving, setMoving] = useState<string | null>(null);
 
   const clusterById = useMemo(() => new Map(clusters.map((c) => [c.id, c])), [clusters]);
   const hoursOf = (c: Client) => clientHours(c, clusterById);
@@ -61,6 +62,7 @@ export function DistributionBoard({
 
   const draggingClient = dragging ? optimistic.find((c) => c.id === dragging) : null;
   const unassigned = columns.get(UNASSIGNED) ?? [];
+  const movingClient = moving ? optimistic.find((c) => c.id === moving) : null;
 
   const move = (clientId: string, to: string | null) => {
     const client = optimistic.find((c) => c.id === clientId);
@@ -96,6 +98,16 @@ export function DistributionBoard({
       <li
         key={c.id}
         draggable
+        role="button"
+        tabIndex={0}
+        aria-label={`${c.name}: mover para outra colaboradora`}
+        onClick={() => setMoving(c.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setMoving(c.id);
+          }
+        }}
         onDragStart={(e) => {
           e.dataTransfer.setData("text/plain", c.id);
           e.dataTransfer.effectAllowed = "move";
@@ -106,7 +118,7 @@ export function DistributionBoard({
           setOver(null);
         }}
         className={clsx(
-          "group flex cursor-grab items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 shadow-sm transition active:cursor-grabbing",
+          "group flex cursor-grab items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 shadow-sm transition outline-none select-none focus-visible:ring-2 focus-visible:ring-brand-300 active:cursor-grabbing max-lg:active:scale-[0.98]",
           "hover:border-brand-300 hover:shadow-md",
           dragging === c.id && "opacity-40",
           dim && "opacity-30",
@@ -122,6 +134,7 @@ export function DistributionBoard({
           </div>
         </div>
         <span className="shrink-0 text-xs font-bold text-ink-soft tabular-nums">{fmtHours(hoursOf(c))}</span>
+        <ArrowRightLeft className="size-3.5 shrink-0 text-muted/60 lg:hidden" aria-hidden />
       </li>
     );
   };
@@ -161,20 +174,23 @@ export function DistributionBoard({
             {c.name} · {fmtHours(c.weeklyHours)}
           </button>
         ))}
-        <div className="ml-auto">
-          <button className="btn btn-primary" onClick={() => setAutoOpen(true)} disabled={!unassigned.length || !collaborators.length}>
+        <div className="w-full sm:ml-auto sm:w-auto">
+          <button className="btn btn-primary w-full sm:w-auto" onClick={() => setAutoOpen(true)} disabled={!unassigned.length || !collaborators.length}>
             <Wand2 className="size-4" /> Distribuir automaticamente
           </button>
         </div>
       </div>
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-4 scrollbar-thin sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-muted lg:hidden">
+        <ArrowRightLeft className="size-3.5" /> Deslize para o lado para ver cada colaboradora.
+      </p>
+      <div className="-mx-4 snap-x snap-mandatory scroll-px-4 overflow-x-auto px-4 pb-4 scrollbar-thin sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:-mx-10 lg:snap-none lg:px-10">
         <div className="flex min-h-[60vh] gap-4">
           {/* Sem responsável */}
           <section
             {...dropHandlers(UNASSIGNED)}
             className={clsx(
-              "flex w-72 shrink-0 flex-col rounded-2xl border-2 border-dashed p-3 transition",
+              "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl border-2 border-dashed p-3 transition sm:w-72",
               over === UNASSIGNED ? "border-amber-400 bg-amber-50" : "border-amber-200 bg-amber-50/40",
             )}
           >
@@ -207,7 +223,7 @@ export function DistributionBoard({
                 key={col.id}
                 {...dropHandlers(col.id)}
                 className={clsx(
-                  "flex w-72 shrink-0 flex-col rounded-2xl border-2 p-3 transition",
+                  "flex w-[82vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl border-2 p-3 transition sm:w-72",
                   isOver && previewZone
                     ? clsx(ZONE_STYLES[previewZone].border, ZONE_STYLES[previewZone].bg)
                     : zone === "vermelha"
@@ -266,6 +282,65 @@ export function DistributionBoard({
           )}
         </div>
       </div>
+
+      <Modal
+        open={moving != null}
+        onClose={() => setMoving(null)}
+        title={movingClient ? movingClient.name : "Mover cliente"}
+        description={movingClient ? `Escolha quem atende este cliente (${fmtHours(hoursOf(movingClient))}/sem).` : undefined}
+      >
+        {movingClient && (
+          <ul className="space-y-2">
+            {[{ id: UNASSIGNED, name: "Sem responsável", avatarUrl: null, capacity: 0 } as const, ...collaborators].map((col) => {
+              const current = (movingClient.collaboratorId ?? UNASSIGNED) === col.id || (col.id === UNASSIGNED && !collaborators.some((x) => x.id === movingClient.collaboratorId));
+              const isNone = col.id === UNASSIGNED;
+              const allocated = (columns.get(col.id) ?? []).reduce((s, c) => s + hoursOf(c), 0);
+              const after = current ? allocated : allocated + hoursOf(movingClient);
+              const util = isNone ? null : utilizationOf(after, col.capacity);
+              const zone = util == null ? null : zoneFor(util, settings);
+              return (
+                <li key={col.id}>
+                  <button
+                    type="button"
+                    disabled={current}
+                    onClick={() => {
+                      setMoving(null);
+                      move(movingClient.id, isNone ? null : col.id);
+                    }}
+                    className={clsx(
+                      "flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
+                      current ? "border-brand-200 bg-brand-50" : "border-line bg-white hover:border-brand-300 hover:bg-brand-50/50 active:scale-[0.99]",
+                    )}
+                  >
+                    {isNone ? (
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-700">
+                        <Inbox className="size-4" />
+                      </span>
+                    ) : (
+                      <Avatar name={col.name} src={col.avatarUrl} size="sm" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-ink">{col.name}</span>
+                      <span className="block text-xs text-muted">
+                        {current ? "Responsável atual" : isNone ? "Liberar o cliente" : `Ficará com ${fmtHours(after)} de ${fmtHours(col.capacity)}`}
+                      </span>
+                    </span>
+                    {current ? (
+                      <Check className="size-4 shrink-0 text-brand-600" />
+                    ) : (
+                      util != null && zone && (
+                        <span className={clsx("flex shrink-0 items-center gap-1 text-sm font-bold tabular-nums", ZONE_STYLES[zone].text)}>
+                          <ZoneIcon zone={zone} /> {fmtPct(util)}
+                        </span>
+                      )
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Modal>
 
       <Modal open={autoOpen} onClose={() => setAutoOpen(false)} title="Distribuição automática" description="Cada cliente vai para quem tem mais folga, sem ninguém sair da Zona Verde.">
         <AutoDistribute

@@ -36,7 +36,7 @@ export default async function DistributionPage() {
       <PageHeader
         eyebrow={`Carteiras · ${portfolioLabel(scope.portfolio)}`}
         title={`Distribuição · ${scope.portfolio?.name ?? ""}`}
-        description={`Arraste os clientes entre as colaboradoras. Ao passar sobre uma coluna, você vê como ela ficaria antes de soltar. ${
+        description={`Arraste os clientes entre as colaboradoras (ou toque em um deles) e veja como cada uma ficaria antes de confirmar. ${
           snap.team.unassignedCount ? `${snap.team.unassignedCount} cliente(s) (${fmtHours(snap.team.unassignedHours)}/sem) aguardam responsável.` : ""
         }`}
       />

@@ -192,13 +192,14 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow && <p className="mb-1 text-xs font-bold tracking-[0.18em] text-brand-500 uppercase">{eyebrow}</p>}
+    <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="mb-1 text-[11px] font-bold tracking-[0.12em] text-brand-500 uppercase sm:text-xs sm:tracking-[0.18em]">{eyebrow}</p>}
         <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {/* No celular, as ações dividem a largura igualmente. */}
+      {actions && <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap">{actions}</div>}
     </header>
   );
 }
@@ -284,10 +285,10 @@ export function PanelHeader({
 }) {
   return (
     <div className={clsx("flex items-start justify-between gap-4", className)}>
-      <div className="flex items-start gap-3.5">
-        <span className="mt-0.5 text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+      <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+        <span className="mt-0.5 text-brand-600 [&>svg]:size-5 [&>svg]:stroke-[1.6] sm:[&>svg]:size-6">{icon}</span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold tracking-tight text-ink sm:text-lg">{title}</h2>
           {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
         </div>
       </div>
@@ -315,17 +316,17 @@ export function KpiCard({
   return (
     <div
       className={clsx(
-        "rounded-2xl border p-5",
+        "min-w-0 rounded-2xl border p-4 sm:p-5",
         highlight ? "border-brand-200 bg-gradient-to-br from-brand-50 to-brand-100/70 shadow-sm shadow-brand-200/40" : "card",
       )}
     >
-      <span className="text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
-      <p className="mt-3 text-sm font-medium text-ink-soft">{label}</p>
-      <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink tabular-nums">
+      <span className="text-brand-600 [&>svg]:size-5 [&>svg]:stroke-[1.6] sm:[&>svg]:size-6">{icon}</span>
+      <p className="mt-2 text-xs font-medium text-ink-soft sm:mt-3 sm:text-sm">{label}</p>
+      <p className="mt-1 text-2xl font-bold tracking-tight text-ink tabular-nums sm:mt-1.5 sm:text-3xl">
         {value}
-        {unit && <span className={clsx("text-xl text-ink-soft", unit.startsWith("/") ? "font-medium" : "ml-1.5 font-bold")}>{unit}</span>}
+        {unit && <span className={clsx("text-base text-ink-soft sm:text-xl", unit.startsWith("/") ? "font-medium" : "ml-1 font-bold sm:ml-1.5")}>{unit}</span>}
       </p>
-      {hint && <div className="mt-1.5 text-sm text-muted">{hint}</div>}
+      {hint && <div className="mt-1 text-xs text-muted sm:mt-1.5 sm:text-sm">{hint}</div>}
     </div>
   );
 }

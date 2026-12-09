@@ -41,14 +41,16 @@ export function Modal({
       }}
       className={clsx(
         "m-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 text-ink shadow-2xl shadow-brand-950/20",
+        // Celular: folha que sobe da base, na largura toda.
+        "max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:rounded-t-3xl",
         size === "sm" && "max-w-md",
         size === "md" && "max-w-xl",
         size === "lg" && "max-w-3xl",
       )}
     >
       {open && (
-        <div className="max-h-[85vh] overflow-y-auto scrollbar-thin">
-          <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-white/95 px-6 py-4 backdrop-blur">
+        <div className="max-h-[85vh] overflow-y-auto scrollbar-thin max-sm:max-h-[90dvh] max-sm:pb-[env(safe-area-inset-bottom)]">
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-white/95 px-5 py-4 backdrop-blur sm:px-6">
             <div>
               <h2 className="text-lg font-extrabold">{title}</h2>
               {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
@@ -57,7 +59,7 @@ export function Modal({
               <X className="size-5" />
             </button>
           </div>
-          <div className="px-6 py-5">{children}</div>
+          <div className="px-5 py-5 sm:px-6">{children}</div>
         </div>
       )}
     </dialog>

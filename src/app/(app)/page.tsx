@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <PageHeader
         eyebrow={`${today} · ${portfolioLabel(scope.portfolio)}`}
         title={`Olá, ${scope.user.firstName}!`}
@@ -40,27 +40,29 @@ export default async function DashboardPage() {
       {overloaded.length > 0 && (
         <div
           role="alert"
-          className="flex flex-col gap-4 rounded-2xl border border-rose-200/70 bg-gradient-to-r from-rose-50 to-rose-100/60 p-5 sm:flex-row sm:items-center"
+          className="flex flex-col gap-3 rounded-2xl border border-rose-200/70 bg-gradient-to-r from-rose-50 to-rose-100/60 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
         >
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-white shadow-sm shadow-rose-500/30">
-            <Siren className="size-6" strokeWidth={1.8} />
-          </span>
-          <div className="flex-1">
-            <p className="text-base font-bold text-rose-700">
-              Sobrecarga: {overloaded.length} colaboradora{overloaded.length > 1 ? "s" : ""} na Zona Vermelha
-            </p>
-            <p className="mt-0.5 text-sm text-ink-soft">
-              <span className="text-rose-600">{overloaded.map((c) => `${c.name} (${fmtPct(c.utilization)})`).join(", ")}</span>.{" "}
-              {ZONE_META.vermelha.action}
-            </p>
+          <div className="flex flex-1 items-start gap-3 sm:items-center sm:gap-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-sm shadow-rose-500/30 sm:size-12 sm:rounded-2xl">
+              <Siren className="size-5 sm:size-6" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-rose-700 sm:text-base">
+                Sobrecarga: {overloaded.length} colaboradora{overloaded.length > 1 ? "s" : ""} na Zona Vermelha
+              </p>
+              <p className="mt-0.5 text-[13px] text-ink-soft sm:text-sm">
+                <span className="text-rose-600">{overloaded.map((c) => `${c.name} (${fmtPct(c.utilization)})`).join(", ")}</span>.{" "}
+                {ZONE_META.vermelha.action}
+              </p>
+            </div>
           </div>
-          <Link href="/equipe?zona=vermelha" className="btn shrink-0 border border-rose-200 bg-white text-rose-700 shadow-sm hover:bg-rose-50">
+          <Link href="/equipe?zona=vermelha" className="btn shrink-0 border border-rose-200 bg-white py-2 text-rose-700 shadow-sm hover:bg-rose-50 sm:py-2.5">
             Ver detalhes
           </Link>
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KpiCard
           icon={<Users />}
           label="Clientes na carteira"
@@ -114,7 +116,7 @@ export default async function DashboardPage() {
       {consolidated && <BreakdownTable breakdown={breakdown} settings={settings} />}
 
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <section className="card p-6">
+        <section className="card p-5 sm:p-6">
           <PanelHeader
             icon={<ChartNoAxesColumnIncreasing />}
             title="Utilização por colaboradora"
@@ -161,7 +163,7 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        <section className="card p-6">
+        <section className="card p-5 sm:p-6">
           <PanelHeader icon={<Layers />} title="Faixas de governança" description="Capacidade operacional atual do time." />
           <div className="mt-5 space-y-2.5">
             {(["verde", "amarela", "vermelha"] as Zone[]).map((z) => {
@@ -190,13 +192,37 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <section className="card p-6">
+      <section className="card p-5 sm:p-6">
         <PanelHeader
           icon={<Layers />}
           title="Capacidade por cluster"
           description={`Quantos clientes de cada cluster uma colaboradora de ${fmtHours(team.standardCapacity)}/semana consegue atender.`}
         />
-        <div className="mt-5 overflow-x-auto">
+        <ul className="mt-4 divide-y divide-line md:hidden">
+          {clusters.map((c) => (
+            <li key={c.id} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <ClusterBadge name={c.name} color={c.color} />
+                  <span className="text-xs text-muted tabular-nums">
+                    {fmtHours(c.weeklyHours)}/sem · {fmtHours(c.monthlyHours)}/mês
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-ink-soft tabular-nums">
+                  <b className="text-ink">{c.clientCount}</b> cliente{c.clientCount === 1 ? "" : "s"} · {fmtHours(c.totalWeeklyHours)}/sem ·{" "}
+                  {fmtPct(c.share)} da demanda
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <span className="chip bg-emerald-50 font-medium text-emerald-700">
+                  {c.fitHealthy} por pessoa
+                </span>
+                <p className="mt-1 text-[11px] text-muted">até {c.fitMax} a 100%</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-5 hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="text-xs font-semibold text-ink-soft">
@@ -270,13 +296,39 @@ function Th({ children, first, last }: { children: ReactNode; first?: boolean; l
 
 function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown; settings: Snapshot["settings"] }) {
   return (
-    <section className="card p-6">
+    <section className="card p-5 sm:p-6">
       <PanelHeader
         icon={<Layers />}
         title="Comparativo entre carteiras"
         description="Cobertura e adequação de cada carteira. Use o seletor no menu para entrar em uma delas."
       />
-      <div className="mt-5 overflow-x-auto">
+      <ul className="mt-4 divide-y divide-line md:hidden">
+        {breakdown.map(({ portfolio, team }) => (
+          <li key={portfolio.id} className="py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold">{portfolio.name}</p>
+                <p className="truncate text-xs text-muted">{portfolio.managerName ?? "Sem gestora"}</p>
+              </div>
+              {team.gap > 0 ? (
+                <span className="chip shrink-0 bg-rose-50 font-medium text-rose-600">faltam {team.gap}</span>
+              ) : team.demand > 0 ? (
+                <span className="chip shrink-0 bg-emerald-50 font-medium text-emerald-700">coberta</span>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-soft tabular-nums">
+              {team.clientCount} clientes · {fmtHours(team.demand)}/sem · {team.headcount} de {team.headcountHealthy} pessoas
+            </p>
+            {team.capacity > 0 && (
+              <div className="mt-2 flex items-center gap-3">
+                <UtilBar utilization={team.utilization} zone={team.zone} settings={settings} tone="brand" className="h-1.5 flex-1" showMarkers={false} />
+                <UtilPct utilization={team.utilization} zone={team.zone} className="w-11 text-right text-xs font-bold" />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[820px] text-sm">
           <thead>
             <tr className="text-xs font-semibold text-ink-soft">
@@ -350,11 +402,11 @@ function Coverage({ snap }: { snap: Snapshot }) {
   });
 
   return (
-    <section className="card p-6 sm:p-7">
+    <section className="card p-5 sm:p-7">
       <PanelHeader icon={<Layers />} title="Cobertura da carteira" />
       <div className="mt-6 grid gap-8 lg:grid-cols-[1.25fr_1fr]">
         <div>
-          <p className="max-w-md text-xl leading-snug font-semibold text-ink">
+          <p className="max-w-md text-lg leading-snug font-semibold text-ink sm:text-xl">
             {team.demand === 0 ? (
               "Cadastre clientes para calcular quantas colaboradoras cobrem a carteira."
             ) : (
@@ -367,7 +419,7 @@ function Coverage({ snap }: { snap: Snapshot }) {
               </>
             )}
           </p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3">
             <Metric label="Time atual" value={team.headcount} hint={`${fmtHours(team.capacity)}/sem`} />
             <Metric label="Mínimo a 100%" value={team.headcountMax} hint="Sem folga" />
             <Metric
@@ -426,10 +478,10 @@ function Coverage({ snap }: { snap: Snapshot }) {
 
 function Metric({ label, value, hint, highlight }: { label: string; value: number; hint: string; highlight?: boolean }) {
   return (
-    <div className={clsx("rounded-xl border p-4", highlight ? "border-brand-200 bg-brand-50" : "border-line bg-white")}>
-      <p className={clsx("text-xs font-medium", highlight ? "text-brand-700" : "text-ink-soft")}>{label}</p>
-      <p className={clsx("mt-1.5 text-2xl font-bold tabular-nums", highlight ? "text-brand-600" : "text-ink")}>{value}</p>
-      <p className="mt-0.5 text-xs text-muted">{hint}</p>
+    <div className={clsx("min-w-0 rounded-xl border p-3 sm:p-4", highlight ? "border-brand-200 bg-brand-50" : "border-line bg-white")}>
+      <p className={clsx("text-[11px] leading-tight font-medium sm:text-xs", highlight ? "text-brand-700" : "text-ink-soft")}>{label}</p>
+      <p className={clsx("mt-1.5 text-xl font-bold tabular-nums sm:text-2xl", highlight ? "text-brand-600" : "text-ink")}>{value}</p>
+      <p className="mt-0.5 truncate text-[11px] text-muted sm:text-xs">{hint}</p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -14,6 +14,12 @@ export const metadata: Metadata = {
   },
   description: "Capacidade, carteiras e governança do time de Sucesso do Cliente da Jovens Gênios.",
   robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#170d2e",
+  // Ocupa a tela toda no iPhone; as barras usam env(safe-area-inset-*).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

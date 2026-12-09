@@ -81,6 +81,15 @@ dialog[open] {
   scrollbar-color: var(--color-brand-200) transparent;
 }
 
+/* Telas de toque: campos com 16px evitam o zoom automático do iPhone ao focar. */
+@media (pointer: coarse) and (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50;
@@ -101,7 +110,8 @@ dialog[open] {
     @apply rounded-lg px-3 py-1.5 text-xs;
   }
   .card {
-    @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(29_22_54/0.04)];
+    /* min-w-0: dentro de grids, o card pode encolher (textos truncados não empurram a largura). */
+    @apply min-w-0 rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(29_22_54/0.04)];
   }
   .label {
     @apply mb-1.5 block text-xs font-semibold tracking-wide text-ink-soft uppercase;
@@ -122,5 +132,12 @@ dialog[open] {
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

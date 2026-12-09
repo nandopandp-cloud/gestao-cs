@@ -24,7 +24,7 @@ export function ReportShell({ range, today, children }: { range: ReportRange; to
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-xl border border-line bg-white p-1 shadow-sm" role="group" aria-label="Período">
+        <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-white p-1 shadow-sm" role="group" aria-label="Período">
           {RANGE_PRESETS.map((p) => {
             const active = !custom && range.preset === p.id;
             return (
@@ -38,7 +38,7 @@ export function ReportShell({ range, today, children }: { range: ReportRange; to
                   go(`p=${p.id}`);
                 }}
                 className={clsx(
-                  "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
+                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition",
                   active ? "bg-brand-600 text-white shadow-sm" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700",
                 )}
               >
@@ -51,7 +51,7 @@ export function ReportShell({ range, today, children }: { range: ReportRange; to
             aria-pressed={custom}
             onClick={() => setCustom(true)}
             className={clsx(
-              "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition",
               custom ? "bg-brand-600 text-white shadow-sm" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700",
             )}
           >
@@ -61,7 +61,7 @@ export function ReportShell({ range, today, children }: { range: ReportRange; to
 
         {custom && (
           <form
-            className="flex flex-wrap items-center gap-2"
+            className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex sm:w-auto sm:flex-wrap"
             onSubmit={(e) => {
               e.preventDefault();
               if (from && to) go(`de=${from}&ate=${to}`);
@@ -70,13 +70,13 @@ export function ReportShell({ range, today, children }: { range: ReportRange; to
             <label className="sr-only" htmlFor="r-de">
               De
             </label>
-            <input id="r-de" type="date" className="input w-auto py-2" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} required />
+            <input id="r-de" type="date" className="input w-full py-2 sm:w-auto" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} required />
             <span className="text-sm text-muted">até</span>
             <label className="sr-only" htmlFor="r-ate">
               Até
             </label>
-            <input id="r-ate" type="date" className="input w-auto py-2" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} required />
-            <button type="submit" className="btn btn-primary py-2">
+            <input id="r-ate" type="date" className="input w-full py-2 sm:w-auto" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} required />
+            <button type="submit" className="btn btn-primary col-span-3 py-2">
               Aplicar
             </button>
           </form>
@@ -121,12 +121,12 @@ export function ExportActions({ range }: { range: ReportRange }) {
 
   return (
     <>
-      <div ref={ref} className="relative">
-        <button type="button" className="btn btn-secondary shadow-sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <div ref={ref} className="relative min-w-0">
+        <button type="button" className="btn btn-secondary w-full shadow-sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <FileSpreadsheet className="size-4" /> Exportar CSV <ChevronDown className={clsx("size-4 transition", open && "rotate-180")} />
         </button>
         {open && (
-          <div role="menu" className="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-xl shadow-brand-900/10">
+          <div role="menu" className="absolute left-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden sm:right-0 sm:left-auto rounded-2xl border border-line bg-white p-1.5 shadow-xl shadow-brand-900/10">
             {CSV_OPTIONS.map((o) => (
               <a
                 key={o.tipo}

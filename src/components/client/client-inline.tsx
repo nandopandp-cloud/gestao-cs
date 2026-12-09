@@ -2,14 +2,14 @@
 
 import clsx from "clsx";
 import { RotateCcw } from "lucide-react";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { quickUpdateClient } from "@/app/actions";
 import { type Client, type ClusterStats, fmtNum } from "@/lib/capacity";
 import { useToast } from "./toast";
 import { parseNum } from "./forms";
 
 /** Troca o cluster direto na tabela (as horas voltam ao padrão do novo cluster). */
-export function ClusterInlineSelect({ client, clusters }: { client: Client; clusters: ClusterStats[] }) {
+export function ClusterInlineSelect({ client, clusters, className }: { client: Client; clusters: ClusterStats[]; className?: string }) {
   const [pending, start] = useTransition();
   const toast = useToast();
   const current = clusters.find((c) => c.id === client.clusterId);
@@ -25,7 +25,7 @@ export function ClusterInlineSelect({ client, clusters }: { client: Client; clus
           toast.result(await quickUpdateClient(client.id, { clusterId }));
         });
       }}
-      className={clsx("input w-32 py-1.5 pl-3 pr-9 text-xs font-bold", pending && "animate-pulse")}
+      className={clsx("input py-1.5 pl-3 pr-9 text-xs font-bold", className ?? "w-32", pending && "animate-pulse")}
       style={current ? { color: current.color, backgroundColor: `${current.color}12`, borderColor: `${current.color}40` } : undefined}
     >
       {clusters.map((c) => (
@@ -124,6 +124,50 @@ export function HoursInlineInput({
         />
         <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted">h</span>
       </div>
+    </div>
+  );
+}
+
+/** Cliente como card no celular: as mesmas edições rápidas da tabela, empilhadas. */
+export function ClientMobileCard({
+  client,
+  clusters,
+  weeklyHours,
+  standardHours,
+  weeksPerMonth,
+  meta,
+  owner,
+  actions,
+  alert,
+}: {
+  client: Client;
+  clusters: ClusterStats[];
+  weeklyHours: number;
+  standardHours: number;
+  weeksPerMonth: number;
+  meta?: ReactNode;
+  owner: ReactNode;
+  actions: ReactNode;
+  alert?: boolean;
+}) {
+  return (
+    <div className={clsx("card p-4", alert && "border-rose-200 bg-rose-50/40")}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-ink">{client.name}</p>
+          {meta && <p className="mt-0.5 truncate text-xs text-muted">{meta}</p>}
+        </div>
+        <div className="-mt-1 -mr-2 flex shrink-0">{actions}</div>
+      </div>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-x-1.5 gap-y-1">
+        <span className="text-[10px] font-semibold tracking-wide text-muted uppercase">Cluster</span>
+        <span className="pr-1 text-right text-[10px] font-semibold tracking-wide text-muted uppercase">h/sem</span>
+        <span className="pr-1 text-right text-[10px] font-semibold tracking-wide text-muted uppercase">h/mês</span>
+        <ClusterInlineSelect client={client} clusters={clusters} className="w-full" />
+        <HoursInlineInput client={client} weeklyHours={weeklyHours} standardHours={standardHours} weeksPerMonth={weeksPerMonth} unit="semana" />
+        <HoursInlineInput client={client} weeklyHours={weeklyHours} standardHours={standardHours} weeksPerMonth={weeksPerMonth} unit="mes" />
+      </div>
+      <div className="mt-3">{owner}</div>
     </div>
   );
 }

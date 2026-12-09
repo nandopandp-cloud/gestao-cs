@@ -64,7 +64,7 @@ export function LineChart({
   }, []);
 
   const n = days.length;
-  const showEnd = (endLabels ?? (series.length >= 2 && series.length <= 4)) && n > 1;
+  const showEnd = (endLabels ?? (series.length >= 2 && series.length <= 4)) && n > 1 && width >= 480;
   const m = { top: 14, right: showEnd ? 128 : 18, bottom: 28, left: 44 };
   const plotW = Math.max(40, width - m.left - m.right);
   const plotH = height - m.top - m.bottom;

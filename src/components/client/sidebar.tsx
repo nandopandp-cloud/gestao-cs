@@ -4,40 +4,15 @@ import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Building2,
-  Calculator,
-  ChartSpline,
-  ChevronLeft,
-  ChevronRight,
-  Columns3,
-  FolderOpen,
-  LayoutDashboard,
-  LogOut,
-  Settings,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderOpen, LogOut, ShieldCheck } from "lucide-react";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { selectPortfolio } from "@/app/actions";
 import type { Role } from "@/lib/allowlist";
 import { portfolioLabel, type ScopeInfo } from "@/lib/scope";
 import { SIDEBAR_COOKIE } from "@/lib/ui-prefs";
+import { MobileNav } from "./mobile-nav";
+import { isActive, navFor } from "./nav-items";
 import { useToast } from "./toast";
-
-const NAV = [
-  { href: "/", label: "Painel", icon: LayoutDashboard },
-  { href: "/distribuicao", label: "Distribuição", icon: Columns3 },
-  { href: "/equipe", label: "Equipe", icon: Users },
-  { href: "/carteira", label: "Carteira", icon: Building2 },
-  { href: "/simulador", label: "Simulador", icon: Calculator },
-  { href: "/relatorios", label: "Relatórios", icon: ChartSpline },
-  { href: "/configuracoes", label: "Configurações", icon: Settings },
-] as const;
-
-function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
 
 function PortfolioSwitcher({ scope, dark = true }: { scope: ScopeInfo; dark?: boolean }) {
   const [pending, start] = useTransition();
@@ -134,7 +109,13 @@ export function AppFrame({
   return (
     <>
       <Sidebar {...sidebar} collapsed={collapsed} onToggle={toggle} />
-      <main className={clsx("transition-[padding] duration-200 ease-out", collapsed ? "lg:pl-[76px]" : "lg:pl-64", mainClassName)}>{children}</main>
+      <main
+        className={clsx(
+          "pb-[calc(4.5rem+env(safe-area-inset-bottom))] transition-[padding] duration-200 ease-out lg:pb-0",
+          collapsed ? "lg:pl-[76px]" : "lg:pl-64",
+          mainClassName,
+        )}
+      >{children}</main>
     </>
   );
 }
@@ -225,7 +206,7 @@ export function Sidebar({
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-2">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {navFor(scope.isAdmin).map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
               <Link
@@ -284,39 +265,7 @@ export function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-brand-950 text-white lg:hidden">
-        <div className="flex items-center justify-between px-4 py-2">
-          <Link href="/" className="flex items-center gap-2">
-            <Image src="/icon-jg.png" alt="" width={32} height={32} className="rounded-lg" />
-            <span className="text-sm font-extrabold">Gestão de CS</span>
-          </Link>
-          <form action={signOutAction}>
-            <button type="submit" className="rounded-lg p-2 text-brand-300 hover:bg-white/10" title="Sair">
-              <LogOut className="size-4" />
-            </button>
-          </form>
-        </div>
-        <div className="px-3 pb-2">
-          <PortfolioSwitcher scope={scope} />
-        </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2 scrollbar-thin">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={clsx(
-                "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold",
-                isActive(pathname, href) ? "bg-white text-brand-900" : "text-brand-200",
-              )}
-            >
-              <Icon className="size-3.5" />
-              {label}
-              {badge(href)}
-            </Link>
-          ))}
-        </nav>
-      </header>
+      <MobileNav user={user} scope={scope} overloaded={overloaded} unassigned={unassigned} signOutAction={signOutAction} />
     </>
   );
 }

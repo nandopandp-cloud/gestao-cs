@@ -194,7 +194,7 @@ export function Simulator({
             </div>
           </section>
 
-          <section className="card p-6">
+          <section className="card p-5 sm:p-6">
             <h2 className="text-lg font-extrabold">Distribuição projetada</h2>
             <p className="mt-0.5 text-sm text-muted">
               {sim.pendingCount === 0
@@ -290,7 +290,7 @@ function PortfolioBuilder({ clusters, settings }: { clusters: ClusterStats[]; se
   const greenRoom = (capacity * settings.greenMax) / 100 - hours;
 
   return (
-    <section className="card p-6">
+    <section className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold">Montar carteira de uma colaboradora</h2>
