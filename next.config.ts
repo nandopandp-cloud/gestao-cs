@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Painel interno 100% autenticado: toda página depende da sessão, então renderizamos sob demanda.
+  // O PDF dos relatórios lê as fontes e o logo do disco: garante que entrem no pacote da função.
+  outputFileTracingIncludes: {
+    "/api/relatorios/pdf": ["./src/assets/fonts/**/*", "./public/logo-jovens-genios.png"],
+  },
   turbopack: {
     root: process.cwd(),
     rules: {

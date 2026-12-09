@@ -1,8 +1,11 @@
 import {
   boolean,
+  date,
   doublePrecision,
+  index,
   integer,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -92,3 +95,43 @@ export const activityLog = pgTable("activity_log", {
   description: text("description").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Fotografia diária de cada carteira (gravada após cada alteração; vale até a próxima).
+ * Alimenta os gráficos de evolução e os relatórios por período.
+ */
+export const portfolioDaily = pgTable(
+  "portfolio_daily",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    portfolioId: integer("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    clients: integer("clients").notNull(),
+    assignedClients: integer("assigned_clients").notNull(),
+    demandHours: doublePrecision("demand_hours").notNull(),
+    headcount: integer("headcount").notNull(),
+    capacityHours: doublePrecision("capacity_hours").notNull(),
+    headcountHealthy: integer("headcount_healthy").notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.portfolioId] })],
+);
+
+/** Fotografia diária de cada colaboradora. Sem FK: o histórico continua mesmo se ela sair do time. */
+export const collaboratorDaily = pgTable(
+  "collaborator_daily",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    collaboratorId: uuid("collaborator_id").notNull(),
+    portfolioId: integer("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    role: text("role").notNull(),
+    clients: integer("clients").notNull(),
+    allocatedHours: doublePrecision("allocated_hours").notNull(),
+    capacityHours: doublePrecision("capacity_hours").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.collaboratorId] }), index("collaborator_daily_portfolio_day").on(t.portfolioId, t.day)],
+);

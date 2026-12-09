@@ -5,7 +5,7 @@ import { ArrowRight, ChartNoAxesColumnIncreasing, Goal, Layers, Siren, UserPlus,
 import { getPortfolioBreakdown, getSnapshot, type PortfolioBreakdown } from "@/lib/data";
 import { portfolioLabel } from "@/lib/scope";
 import { fmtHours, fmtNum, fmtPct, type Zone, ZONE_META, zoneRule } from "@/lib/capacity";
-import { Avatar, ClusterBadge, EmptyState, PageHeader, PanelHeader, UtilBar, UtilPct, ZONE_STYLES, ZoneBadge } from "@/components/ui";
+import { Avatar, ClusterBadge, EmptyState, KpiCard, PageHeader, PanelHeader, UtilBar, UtilPct, ZONE_STYLES, ZoneBadge } from "@/components/ui";
 
 export const metadata = { title: "Painel" };
 
@@ -61,7 +61,7 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi
+        <KpiCard
           icon={<Users />}
           label="Clientes na carteira"
           value={team.clientCount}
@@ -75,14 +75,14 @@ export default async function DashboardPage() {
             )
           }
         />
-        <Kpi
+        <KpiCard
           icon={<Layers />}
           label="Demanda da carteira"
           value={fmtHours(team.demand)}
           unit="/sem"
           hint={`${fmtNum(team.demandMonthly)}h por mês (${fmtNum(settings.weeksPerMonth)} semanas)`}
         />
-        <Kpi
+        <KpiCard
           icon={<Zap />}
           label="Capacidade do time"
           value={fmtHours(team.capacity)}
@@ -93,7 +93,7 @@ export default async function DashboardPage() {
             </>
           }
         />
-        <Kpi
+        <KpiCard
           highlight
           icon={<Goal />}
           label="Time ideal (Zona Verde)"
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
           unit={team.headcountHealthy === 1 ? "pessoa" : "pessoas"}
           hint={
             team.gap > 0
-              ? `${team.gap === 1 ? "Falta" : "Faltam"} ${team.gap} para operar com saúde`
+              ? `${team.gap === 1 ? "Falta" : "Faltam"} ${team.gap} para operar de forma adequada`
               : team.gap < 0
                 ? `Folga de ${-team.gap} pessoa${team.gap === -1 ? "" : "s"} na operação`
                 : "Time exatamente dimensionado"
@@ -162,7 +162,7 @@ export default async function DashboardPage() {
         </section>
 
         <section className="card p-6">
-          <PanelHeader icon={<Layers />} title="Faixas de governança" description="Rubrica de decisão para novos contratos." />
+          <PanelHeader icon={<Layers />} title="Faixas de governança" description="Capacidade operacional atual do time." />
           <div className="mt-5 space-y-2.5">
             {(["verde", "amarela", "vermelha"] as Zone[]).map((z) => {
               const count = team.zoneCounts[z];
@@ -254,39 +254,6 @@ export default async function DashboardPage() {
   );
 }
 
-function Kpi({
-  icon,
-  label,
-  value,
-  unit,
-  hint,
-  highlight,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  unit?: string;
-  hint?: ReactNode;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={clsx(
-        "rounded-2xl border p-5",
-        highlight ? "border-brand-200 bg-gradient-to-br from-brand-50 to-brand-100/70 shadow-sm shadow-brand-200/40" : "card",
-      )}
-    >
-      <span className="text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
-      <p className="mt-3 text-sm font-medium text-ink-soft">{label}</p>
-      <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink tabular-nums">
-        {value}
-        {unit && <span className={clsx("text-xl text-ink-soft", unit.startsWith("/") ? "font-medium" : "ml-1.5 font-bold")}>{unit}</span>}
-      </p>
-      {hint && <div className="mt-1.5 text-sm text-muted">{hint}</div>}
-    </div>
-  );
-}
-
 function Th({ children, first, last }: { children: ReactNode; first?: boolean; last?: boolean }) {
   return (
     <th
@@ -307,7 +274,7 @@ function BreakdownTable({ breakdown, settings }: { breakdown: PortfolioBreakdown
       <PanelHeader
         icon={<Layers />}
         title="Comparativo entre carteiras"
-        description="Cobertura e saúde de cada carteira. Use o seletor no menu para entrar em uma delas."
+        description="Cobertura e adequação de cada carteira. Use o seletor no menu para entrar em uma delas."
       />
       <div className="mt-5 overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
@@ -392,7 +359,7 @@ function Coverage({ snap }: { snap: Snapshot }) {
               "Cadastre clientes para calcular quantas colaboradoras cobrem a carteira."
             ) : (
               <>
-                Para atender <span className="font-bold text-brand-600">{fmtHours(team.demand)}/semana</span> com saúde, o time precisa de{" "}
+                Para atender <span className="font-bold text-brand-600">{fmtHours(team.demand)}/semana</span> de forma adequada, o time precisa de{" "}
                 <span className="font-bold text-brand-600">
                   {team.headcountHealthy} colaboradora{team.headcountHealthy === 1 ? "" : "s"}
                 </span>
@@ -405,7 +372,7 @@ function Coverage({ snap }: { snap: Snapshot }) {
             <Metric label="Mínimo a 100%" value={team.headcountMax} hint="Sem folga" />
             <Metric
               highlight
-              label={`Saudável (≤${fmtNum(settings.greenMax)}%)`}
+              label={`Adequado (≤${fmtNum(settings.greenMax)}%)`}
               value={team.headcountHealthy}
               hint={team.gap > 0 ? `${team.gap === 1 ? "Falta" : "Faltam"} ${team.gap}` : "Time coberto"}
             />

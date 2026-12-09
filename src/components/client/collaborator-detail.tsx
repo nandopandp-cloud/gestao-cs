@@ -103,7 +103,7 @@ export function CollaboratorDetail({
           <p className={ZONE_STYLES[c.zone].text}>
             <b>Recomendação:</b> {ZONE_META[c.zone].action}
             {c.zone === "vermelha" &&
-              ` Esta colaboradora está ${fmtHours(-c.available)}/semana acima da capacidade — o ideal é reforçar o time para redistribuir a carteira de forma saudável.`}
+              ` Esta colaboradora está ${fmtHours(-c.available)}/semana acima da capacidade — o ideal é reforçar o time para redistribuir a carteira de forma adequada.`}
           </p>
         </div>
       </section>

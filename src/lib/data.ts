@@ -26,8 +26,11 @@ export async function getSettings(): Promise<Settings> {
   };
 }
 
-/** Linhas brutas de todas as carteiras (uso interno: sempre filtrar pelo escopo antes de expor). */
-const loadAll = cache(async () => {
+/**
+ * Linhas brutas de todas as carteiras, lidas na hora (uso interno: sempre filtrar pelo escopo antes de expor).
+ * Use `loadAll` em renderizações; esta versão sem cache serve para gravar o histórico logo após uma alteração.
+ */
+export async function fetchAll() {
   const [settings, clusterRows, collaboratorRows, clientRows] = await Promise.all([
     getSettings(),
     db.select().from(schema.clusters).orderBy(asc(schema.clusters.sortOrder), asc(schema.clusters.weeklyHours)),
@@ -77,10 +80,12 @@ const loadAll = cache(async () => {
     notes: c.notes,
   }));
   return { settings, clusters, collaborators, clients };
-});
+}
+
+const loadAll = cache(fetchAll);
 
 /** Carteiras que a pessoa pode ver no escopo atual. */
-function visiblePortfolioIds(scope: Scope): Set<number> {
+export function visiblePortfolioIds(scope: Scope): Set<number> {
   if (scope.portfolioId != null) return new Set([scope.portfolioId]);
   if (scope.isAdmin) return new Set(scope.portfolios.map((p) => p.id));
   return new Set(); // gestora sem carteira atribuída não vê nada

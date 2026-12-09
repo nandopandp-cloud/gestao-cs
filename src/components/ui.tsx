@@ -295,3 +295,37 @@ export function PanelHeader({
     </div>
   );
 }
+
+/** Card de indicador do Painel e dos Relatórios. */
+export function KpiCard({
+  icon,
+  label,
+  value,
+  unit,
+  hint,
+  highlight,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  hint?: ReactNode;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={clsx(
+        "rounded-2xl border p-5",
+        highlight ? "border-brand-200 bg-gradient-to-br from-brand-50 to-brand-100/70 shadow-sm shadow-brand-200/40" : "card",
+      )}
+    >
+      <span className="text-brand-600 [&>svg]:size-6 [&>svg]:stroke-[1.6]">{icon}</span>
+      <p className="mt-3 text-sm font-medium text-ink-soft">{label}</p>
+      <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink tabular-nums">
+        {value}
+        {unit && <span className={clsx("text-xl text-ink-soft", unit.startsWith("/") ? "font-medium" : "ml-1.5 font-bold")}>{unit}</span>}
+      </p>
+      {hint && <div className="mt-1.5 text-sm text-muted">{hint}</div>}
+    </div>
+  );
+}

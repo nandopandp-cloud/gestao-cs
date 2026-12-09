@@ -36,6 +36,13 @@
       "when": 1796855681182,
       "tag": "0004_jornada-padrao",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796856950246,
+      "tag": "0005_historico-diario",
+      "breakpoints": true
     }
   ]
 }

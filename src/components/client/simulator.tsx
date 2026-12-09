@@ -207,7 +207,7 @@ export function Simulator({
                 <b>
                   {sim.plan.leftover.length} cliente(s) sem espaço ({fmtHours(sim.leftoverHours)}/sem).
                 </b>{" "}
-                Seriam necessárias mais <b>{sim.extraNeeded}</b> colaboradora(s) para absorvê-los com saúde.
+                Seriam necessárias mais <b>{sim.extraNeeded}</b> colaboradora(s) para absorvê-los de forma adequada.
                 <button className="ml-2 font-bold underline" onClick={() => setHires((h) => h + sim.extraNeeded)}>
                   Simular contratação
                 </button>
@@ -294,7 +294,7 @@ function PortfolioBuilder({ clusters, settings }: { clusters: ClusterStats[]; se
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold">Montar carteira de uma colaboradora</h2>
-          <p className="mt-0.5 text-sm text-muted">Combine clusters e veja se a carteira fica saudável antes de atribuir.</p>
+          <p className="mt-0.5 text-sm text-muted">Combine clusters e veja se a carteira fica adequada antes de atribuir.</p>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink-soft">
           Jornada

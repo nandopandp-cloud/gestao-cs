@@ -3,10 +3,12 @@
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { clientHours, planDistribution, weeklyCapacity } from "@/lib/capacity";
 import { getSettings } from "@/lib/data";
+import { recordDailySnapshotSafe } from "@/lib/history";
 import { ROLES } from "@/lib/roles";
 import { getScope, PORTFOLIO_COOKIE, type Scope } from "@/lib/session";
 
@@ -25,8 +27,10 @@ function logEntry(scope: Scope, portfolioId: number | null, action: string, desc
   });
 }
 
-function done(message?: string): ActionResult {
+/** Conclui uma alteração: atualiza as telas e, depois da resposta, grava a fotografia do dia para o histórico. */
+function done(message?: string, { record = true }: { record?: boolean } = {}): ActionResult {
   revalidatePath("/", "layout");
+  if (record) after(recordDailySnapshotSafe);
   return { ok: true, message };
 }
 
@@ -60,7 +64,7 @@ export async function selectPortfolio(portfolioId: number | null): Promise<Actio
   else if (scope.portfolios.some((p) => p.id === portfolioId)) {
     jar.set(PORTFOLIO_COOKIE, String(portfolioId), { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   } else return fail("Carteira inválida.");
-  return done();
+  return done(undefined, { record: false });
 }
 
 /* ───────────────────────── Colaboradoras ───────────────────────── */

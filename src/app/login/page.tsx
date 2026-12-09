@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="relative max-w-lg">
           <p className="mb-4 text-sm font-semibold tracking-[0.2em] text-brand-300 uppercase">Sucesso do Cliente</p>
           <h1 className="text-4xl leading-tight font-extrabold">
-            Carteiras saudáveis,
+            Carteiras adequadas,
             <br />
             time equilibrado.
           </h1>
