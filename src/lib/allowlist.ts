@@ -14,6 +14,7 @@ export const ACCESS: Readonly<Record<string, Role>> = {
   "fernando.rodrigues@jovensgenios.com": "admin",
   "rayaneklem@jovensgenios.com": "gestor",
   "amanda.glasser@jovensgenios.com": "gestor",
+  "rosana.palmeira@jovensgenios.com": "gestor",
 };
 
 export const ALLOWED_EMAILS: readonly string[] = Object.keys(ACCESS);

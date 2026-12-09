@@ -15,6 +15,13 @@
       "when": 1796854403981,
       "tag": "0001_carteiras",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796855210534,
+      "tag": "0002_gestora-carteira-3",
+      "breakpoints": true
     }
   ]
 }

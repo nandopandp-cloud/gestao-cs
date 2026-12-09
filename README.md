@@ -34,11 +34,12 @@ O único login é pelo Google, e apenas os e-mails de [src/lib/allowlist.ts](src
 | fernando.rodrigues@jovensgenios.com | Administrador | Todas as carteiras, a visão consolidada e as configurações gerais |
 | amanda.glasser@jovensgenios.com | Gestora | Só a Carteira 1 |
 | rayaneklem@jovensgenios.com | Gestora | Só a Carteira 2 |
+| rosana.palmeira@jovensgenios.com | Gestora | Só a Carteira 3 |
 
-A Carteira 3 é da Rosana, que ainda não tem acesso. Quando ela entrar:
+Para dar acesso a uma nova gestora:
 
 1. Inclua o e-mail dela como `"gestor"` em `src/lib/allowlist.ts` e faça o deploy.
-2. Em **Configurações → Carteiras**, logado como admin, preencha o e-mail dela na Carteira 3.
+2. Em **Configurações → Carteiras**, logado como admin, preencha o e-mail dela na carteira correspondente.
 
 Cada colaboradora e cada cliente pertencem a uma carteira. A gestora vê e edita apenas a própria. Clusters, jornada e faixas de governança valem para todas as carteiras, e só o admin os altera. A permissão é conferida no login, no proxy, em todas as páginas e em cada ação que grava dados.
 
