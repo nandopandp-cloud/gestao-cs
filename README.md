@@ -27,19 +27,12 @@ Plataforma de gestão de pessoas do time de Sucesso do Cliente. Mostra quantas c
 
 ## Acesso e carteiras
 
-O único login é pelo Google, e apenas os e-mails de [src/lib/allowlist.ts](src/lib/allowlist.ts) entram, cada um com um papel:
+O único login é pelo Google. Entram apenas:
 
-| E-mail | Papel | O que vê |
-| --- | --- | --- |
-| fernando.rodrigues@jovensgenios.com | Administrador | Todas as carteiras, a visão consolidada e as configurações gerais |
-| amanda.glasser@jovensgenios.com | Gestora | Só a Carteira 1 |
-| rayaneklem@jovensgenios.com | Gestora | Só a Carteira 2 |
-| rosana.palmeira@jovensgenios.com | Gestora | Só a Carteira 3 |
+- **Administradores**, listados em [src/lib/allowlist.ts](src/lib/allowlist.ts) (hoje, fernando.rodrigues@jovensgenios.com). Veem todas as carteiras, a visão consolidada e as configurações gerais. Só mudam com um novo deploy.
+- **Gestoras**: qualquer e-mail vinculado a uma carteira em **Configurações → Carteiras**. Uma carteira pode ter vários e-mails; cada e-mail pertence a uma só carteira e vê apenas ela.
 
-Para dar acesso a uma nova gestora:
-
-1. Inclua o e-mail dela como `"gestor"` em `src/lib/allowlist.ts` e faça o deploy.
-2. Em **Configurações → Carteiras**, logado como admin, preencha o e-mail dela na carteira correspondente.
+Para dar ou tirar o acesso de uma gestora, basta, logado como admin, adicionar ou remover o e-mail dela na carteira correspondente (Enter adiciona, o × remove) e salvar. Não precisa de deploy.
 
 Cada colaboradora e cada cliente pertencem a uma carteira. A gestora vê e edita apenas a própria. Clusters, jornada e faixas de governança valem para todas as carteiras, e só o admin os altera. A permissão é conferida no login, no proxy, em todas as páginas e em cada ação que grava dados.
 
@@ -89,7 +82,7 @@ npm run dev        # http://localhost:3000
 
 ```
 src/
-  auth.ts                 Auth.js + allowlist no login
+  auth.ts                 Auth.js + checagem de acesso no login
   proxy.ts                redirecionamento de quem não está autenticado
   db/schema.ts            tabelas (settings, clusters, portfolios, collaborators, clients, activity_log)
   lib/capacity.ts         regras de capacidade, zonas e distribuição (código puro e testável)

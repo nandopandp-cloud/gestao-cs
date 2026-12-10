@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db, schema } from "@/db";
-import { roleFor, type Role } from "@/lib/allowlist";
+import { resolveAccess } from "@/lib/access";
+import type { Role } from "@/lib/allowlist";
 
 import type { Portfolio, ScopeInfo } from "@/lib/scope";
 export type { Portfolio } from "@/lib/scope";
@@ -16,7 +17,7 @@ export type CurrentUser = {
   firstName: string;
   image: string | null;
   role: Role;
-  /** Carteira da gestora (null para admin ou gestora ainda sem carteira). */
+  /** Carteira à qual o e-mail da gestora está vinculado (null para admin). */
   ownPortfolioId: number | null;
 };
 
@@ -32,12 +33,15 @@ export type Scope = {
 export const PORTFOLIO_COOKIE = "carteira";
 
 export const getPortfolios = cache(async (): Promise<Portfolio[]> => {
-  const rows = await db.select().from(schema.portfolios).orderBy(asc(schema.portfolios.sortOrder), asc(schema.portfolios.name));
+  const [rows, managers] = await Promise.all([
+    db.select().from(schema.portfolios).orderBy(asc(schema.portfolios.sortOrder), asc(schema.portfolios.name)),
+    db.select().from(schema.portfolioManagers).orderBy(asc(schema.portfolioManagers.createdAt), asc(schema.portfolioManagers.email)),
+  ]);
   return rows.map((p) => ({
     id: p.id,
     name: p.name,
     managerName: p.managerName,
-    managerEmail: p.managerEmail,
+    managerEmails: managers.filter((m) => m.portfolioId === p.id).map((m) => m.email),
     sortOrder: p.sortOrder,
   }));
 });
@@ -46,20 +50,19 @@ export const getPortfolios = cache(async (): Promise<Portfolio[]> => {
 export const requireUser = cache(async (): Promise<CurrentUser> => {
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
-  const role = roleFor(email);
-  if (!email || !role) {
+  const access = await resolveAccess(email);
+  if (!email || !access) {
     redirect("/login");
   }
+  const { role } = access;
   const name = session?.user?.name?.trim() || email.split("@")[0];
-  const portfolios = role === "gestor" ? await getPortfolios() : [];
-  const own = portfolios.find((p) => p.managerEmail?.toLowerCase() === email);
   return {
     email,
     name,
     firstName: name.split(" ")[0],
     image: session?.user?.image ?? null,
     role,
-    ownPortfolioId: own?.id ?? null,
+    ownPortfolioId: access.portfolioId,
   };
 });
 

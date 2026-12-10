@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isAllowedEmail } from "@/lib/allowlist";
 
 /**
- * Checagem otimista: quem não tem sessão autorizada é mandado para /login.
- * A autorização definitiva acontece no servidor (layout e Server Actions via requireUser).
+ * Checagem otimista: quem não tem sessão é mandado para /login.
+ * A sessão só é emitida para e-mails autorizados (callback signIn), e a autorização
+ * definitiva — que pode mudar quando um e-mail sai de uma carteira — acontece no servidor
+ * (layout e Server Actions via requireUser; a própria /login manda para "/" quem já tem acesso).
  */
 export const proxy = auth((req) => {
-  const { pathname } = req.nextUrl;
-  const isLogin = pathname === "/login";
-  const authorized = isAllowedEmail(req.auth?.user?.email);
-
-  if (!authorized && !isLogin) {
+  const isLogin = req.nextUrl.pathname === "/login";
+  if (!req.auth?.user?.email && !isLogin) {
     return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
-  }
-  if (authorized && isLogin) {
-    return NextResponse.redirect(new URL("/", req.nextUrl.origin));
   }
   return NextResponse.next();
 });

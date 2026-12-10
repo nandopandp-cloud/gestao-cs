@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Lock, ShieldCheck } from "lucide-react";
 import { getSnapshot } from "@/lib/data";
-import { ACCESS, ALLOWED_EMAILS } from "@/lib/allowlist";
+import { ADMIN_EMAILS } from "@/lib/allowlist";
 import { ZONE_META, zoneRule, type Zone } from "@/lib/capacity";
 import { PageHeader, SectionTitle, ZoneBadge } from "@/components/ui";
 import { ClustersEditor, PortfoliosEditor, SettingsForm } from "@/components/client/settings-view";
@@ -13,7 +13,10 @@ export default async function SettingsPage() {
   const { scope, settings } = snap;
   // Configurações são exclusivas do administrador (as Server Actions também verificam).
   if (!scope.isAdmin) redirect("/");
-  const managerByEmail = new Map(scope.portfolios.filter((p) => p.managerEmail).map((p) => [p.managerEmail!, p.name]));
+  const access = [
+    ...ADMIN_EMAILS.map((email) => ({ email, label: "Administrador · todas as carteiras" })),
+    ...scope.portfolios.flatMap((p) => p.managerEmails.map((email) => ({ email, label: `Gestora · ${p.name}` }))),
+  ];
 
   return (
     <>
@@ -48,29 +51,27 @@ export default async function SettingsPage() {
         <section className="card p-5 sm:p-6 xl:col-span-2">
             <SectionTitle
               title="Carteiras"
-              description="Cada gestora vê e edita apenas a carteira vinculada ao e-mail dela. O administrador vê todas."
+              description="Vincule um ou mais e-mails a cada carteira. Quem tem o e-mail vinculado entra com o Google e vê e edita apenas aquela carteira. O administrador vê todas."
             />
-            <PortfoliosEditor portfolios={scope.portfolios} allowedEmails={ALLOWED_EMAILS} />
+            <PortfoliosEditor portfolios={scope.portfolios} />
           </section>
 
         <section className="card p-5 sm:p-6 xl:col-span-2">
           <SectionTitle title="Acesso à plataforma" description="Login exclusivo via Google. Somente as contas abaixo conseguem entrar." />
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ALLOWED_EMAILS.map((email) => (
+            {access.map(({ email, label }) => (
               <li key={email} className="flex items-center gap-3 rounded-xl border border-line bg-canvas/40 p-4">
                 <ShieldCheck className="size-5 shrink-0 text-brand-600" />
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{email}</p>
-                  <p className="text-xs text-muted">
-                    {ACCESS[email] === "admin" ? "Administrador · todas as carteiras" : `Gestora · ${managerByEmail.get(email) ?? "sem carteira vinculada"}`}
-                  </p>
+                  <p className="text-xs text-muted">{label}</p>
                 </div>
                 {email === scope.user.email && <span className="ml-auto chip bg-brand-100 text-brand-700">Você</span>}
               </li>
             ))}
           </ul>
           <p className="mt-4 flex items-center gap-2 text-xs text-muted">
-            <Lock className="size-3.5" /> Por segurança, a lista de acesso é definida no código da aplicação e só muda com um novo deploy.
+            <Lock className="size-3.5" /> O acesso das gestoras segue os e-mails vinculados às carteiras acima. Administradores são definidos no código e só mudam com um novo deploy.
           </p>
         </section>
       </div>

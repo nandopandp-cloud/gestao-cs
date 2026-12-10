@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { after } from "next/server";
@@ -9,6 +9,7 @@ import { db, schema } from "@/db";
 import { clientHours, planDistribution, weeklyCapacity } from "@/lib/capacity";
 import { getSettings } from "@/lib/data";
 import { recordDailySnapshotSafe } from "@/lib/history";
+import { isAdminEmail } from "@/lib/allowlist";
 import { ROLES } from "@/lib/roles";
 import { getScope, PORTFOLIO_COOKIE, type Scope } from "@/lib/session";
 
@@ -555,6 +556,14 @@ export async function deleteCluster(id: number): Promise<ActionResult> {
   return done("Cluster excluído.");
 }
 
+const managerEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(160)
+  .refine((v) => z.email().safeParse(v).success, { error: (i) => `E-mail inválido: ${String(i.input)}.` })
+  .refine((v) => !isAdminEmail(v), { error: (i) => `${String(i.input)} é administrador e já vê todas as carteiras.` });
+
 const portfolioInput = z.object({
   name: z.string().trim().min(2, "Informe o nome da carteira.").max(60),
   managerName: z
@@ -562,13 +571,10 @@ const portfolioInput = z.object({
     .trim()
     .max(120)
     .transform((v) => v || null),
-  managerEmail: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(160)
-    .refine((v) => v === "" || z.email().safeParse(v).success, "E-mail da gestora inválido.")
-    .transform((v) => v || null),
+  managerEmails: z
+    .array(managerEmail)
+    .max(20, "Máximo de 20 e-mails por carteira.")
+    .transform((list) => [...new Set(list)]),
 });
 export type PortfolioInput = z.input<typeof portfolioInput>;
 
@@ -577,23 +583,50 @@ export async function savePortfolio(id: number | null, input: PortfolioInput): P
   if (!scope.isAdmin) return fail(ADMIN_ONLY);
   const parsed = portfolioInput.safeParse(input);
   if (!parsed.success) return fail(firstIssue(parsed.error));
+  const { name, managerName, managerEmails } = parsed.data;
+
+  // Cada e-mail só pode gerir uma carteira.
+  if (managerEmails.length) {
+    const taken = await db
+      .select({ email: schema.portfolioManagers.email, portfolio: schema.portfolios.name })
+      .from(schema.portfolioManagers)
+      .innerJoin(schema.portfolios, eq(schema.portfolios.id, schema.portfolioManagers.portfolioId))
+      .where(
+        id
+          ? and(inArray(schema.portfolioManagers.email, managerEmails), ne(schema.portfolioManagers.portfolioId, id))
+          : inArray(schema.portfolioManagers.email, managerEmails),
+      )
+      .limit(1);
+    if (taken[0]) return fail(`${taken[0].email} já está vinculado à ${taken[0].portfolio}. Remova de lá antes.`);
+  }
+
+  const emailsText = managerEmails.length ? managerEmails.join(", ") : "nenhum e-mail";
+  // Insere os e-mails pelo nome da carteira para funcionar também na criação (mesma transação).
+  const portfolioIdSql = id ?? sql<number>`(select ${schema.portfolios.id} from ${schema.portfolios} where ${schema.portfolios.name} = ${name})`;
+  const insertManagers = managerEmails.length
+    ? [db.insert(schema.portfolioManagers).values(managerEmails.map((email) => ({ email, portfolioId: portfolioIdSql })))]
+    : [];
   try {
     if (id) {
       await db.batch([
-        db.update(schema.portfolios).set(parsed.data).where(eq(schema.portfolios.id, id)),
-        logEntry(scope, id, "carteira.editada", `Atualizou a ${parsed.data.name} (gestora: ${parsed.data.managerName ?? "—"}).`),
+        db.update(schema.portfolios).set({ name, managerName }).where(eq(schema.portfolios.id, id)),
+        db.delete(schema.portfolioManagers).where(eq(schema.portfolioManagers.portfolioId, id)),
+        ...insertManagers,
+        logEntry(scope, id, "carteira.editada", `Atualizou a ${name} (gestora: ${managerName ?? "—"}; acesso: ${emailsText}).`),
       ]);
     } else {
       await db.batch([
         db.insert(schema.portfolios).values({
-          ...parsed.data,
+          name,
+          managerName,
           sortOrder: sql`(select coalesce(max(${schema.portfolios.sortOrder}), 0) + 1 from ${schema.portfolios})`,
         }),
-        logEntry(scope, null, "carteira.criada", `Criou a ${parsed.data.name}.`),
+        ...insertManagers,
+        logEntry(scope, null, "carteira.criada", `Criou a ${name} (acesso: ${emailsText}).`),
       ]);
     }
   } catch (e) {
-    if (String(e).includes("unique")) return fail("Já existe uma carteira com esse nome ou essa gestora já tem outra carteira.");
+    if (String(e).includes("unique") || String(e).includes("duplicate")) return fail("Já existe uma carteira com esse nome ou um desses e-mails já está em outra carteira.");
     throw e;
   }
   return done("Carteira salva.");

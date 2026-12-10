@@ -35,16 +35,32 @@ export const clusters = pgTable("clusters", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Carteiras: cada uma pertence a uma gestora (Carteira 1 = Amanda, Carteira 2 = Rayane, Carteira 3 = Rosana). */
+/** Carteiras: cada uma é conduzida por uma ou mais gestoras (Carteira 1 = Amanda, Carteira 2 = Rayane, Carteira 3 = Rosana). */
 export const portfolios = pgTable("portfolios", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   managerName: text("manager_name"),
-  /** E-mail da gestora responsável. Ela vê e edita apenas esta carteira. */
+  /** Legado: substituída por portfolio_managers (vários e-mails por carteira). Não usar; remover numa migração futura. */
   managerEmail: text("manager_email").unique(),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * E-mails (login Google) com acesso de gestão a uma carteira. Uma carteira pode ter vários;
+ * cada e-mail pertence a no máximo uma carteira. Estar aqui é o que libera o login de uma gestora.
+ */
+export const portfolioManagers = pgTable(
+  "portfolio_managers",
+  {
+    email: text("email").primaryKey(),
+    portfolioId: integer("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("portfolio_managers_portfolio_id_idx").on(t.portfolioId)],
+);
 
 /** Colaboradoras do time de Sucesso do Cliente. */
 export const collaborators = pgTable("collaborators", {

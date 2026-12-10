@@ -3,7 +3,8 @@ export type Portfolio = {
   id: number;
   name: string;
   managerName: string | null;
-  managerEmail: string | null;
+  /** E-mails (login Google) com acesso de gestão a esta carteira. */
+  managerEmails: string[];
   sortOrder: number;
 };
 

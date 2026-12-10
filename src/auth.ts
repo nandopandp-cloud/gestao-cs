@@ -1,6 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { isAllowedEmail } from "@/lib/allowlist";
+import { resolveAccess } from "@/lib/access";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -9,7 +9,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         params: {
           prompt: "select_account",
           // Sugere ao Google mostrar apenas contas do domínio da empresa.
-          // A trava real é a allowlist no callback signIn abaixo.
+          // A trava real é o callback signIn abaixo (administradores + e-mails vinculados às carteiras).
           hd: "jovensgenios.com",
         },
       },
@@ -27,7 +27,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ account, profile }) {
       if (account?.provider !== "google") return false;
       if (!profile?.email_verified) return false;
-      return isAllowedEmail(profile.email);
+      return (await resolveAccess(profile.email)) !== null;
     },
   },
 });

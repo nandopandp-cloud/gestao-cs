@@ -2,7 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
 import { GoogleButton } from "@/components/client/google-button";
-import { isAllowedEmail } from "@/lib/allowlist";
+import { resolveAccess } from "@/lib/access";
 import { Check, ShieldCheck, Target, UsersRound, Zap } from "lucide-react";
 
 export const metadata = { title: "Entrar" };
@@ -20,7 +20,7 @@ const ERRORS: Record<string, { title: string; text: string }> = {
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const session = await auth();
-  if (isAllowedEmail(session?.user?.email)) redirect("/");
+  if (session?.user?.email && (await resolveAccess(session.user.email))) redirect("/");
 
   const { error } = await searchParams;
   const err = typeof error === "string" ? (ERRORS[error] ?? { title: "Não foi possível entrar", text: "Tente novamente em instantes." }) : null;
